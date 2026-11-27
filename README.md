@@ -27,7 +27,7 @@ lake env lean DPT/Examples.lean
 
 The repository pins Lean 4.19.0 (a baseline, not a claim that this is the latest release). It uses only `Std`, with no Mathlib dependency. The first run may need internet access to install the pinned compiler.
 
-**Validation status:** source and theorem scripts prepared, but Lean is not installed in the preparation environment and its download was blocked by network/DNS restrictions. `lake build` and the example checks are pending; the GitHub Actions workflow is intended to run them on push. No claim of kernel verification is made. There are no intentional `sorry`, `admit` or custom axiom declarations in the supplied Lean source.
+**Validation status:** `lake build --wfail` succeeds with Lean 4.19.0 from a clean tree, the examples produce the outputs below, and `#print axioms` shows only `propext` and `Quot.sound` (no `sorryAx`, no `Classical.choice`). No `sorry`, `admit` or `axiom` declarations. See [docs/VALIDATION.md](docs/VALIDATION.md) for details, including theorem-to-paper faithfulness and known gaps.
 
 ## What is included
 
@@ -40,7 +40,7 @@ The repository pins Lean 4.19.0 (a baseline, not a claim that this is the latest
 | `Paper/` | Revised manuscript and compiled PDF |
 | `docs/` | Theorem map, scope and development roadmap |
 
-Expected smoke-test outputs (not observed in Lean yet):
+Smoke-test outputs (observed with Lean 4.19.0):
 
 ```text
 3

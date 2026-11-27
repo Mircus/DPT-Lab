@@ -5,7 +5,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Installs the toolchain pinned in lean-toolchain and runs `lake build`.
       - uses: leanprover/lean-action@v1
-      - run: lake env lean DPT/Examples.lean
-      - name: Reject proof placeholders
-        run: '! grep -REn "(^|[^[:alnum:]_])(sorry|admit)([^[:alnum:]_]|$)" --include="*.lean" DPT DPT.lean'
+        with:
+          build-args: "--wfail"
+      - name: Run examples
+        run: lake env lean DPT/Examples.lean
+      - name: Reject proof placeholders and unsafe escape hatches
+        shell: bash
+        run: |
+          set -u
+          pattern='(^|[^[:alnum:]_])(sorry|admit|native_decide)([^[:alnum:]_]|$)|^[[:space:]]*(private[[:space:]]+|noncomputable[[:space:]]+)*(axiom|unsafe|opaque)[[:space:]]|@\[(implemented_by|extern)'
+          set +e
+          grep -REn "$pattern" --include="*.lean" DPT DPT.lean scripts
+          status=$?
+          set -e
+          # grep: 0 = match found (fail), 1 = no match (pass), >1 = grep error (fail).
+          if [ "$status" -eq 0 ]; then echo "Forbidden construct found."; exit 1; fi
+          if [ "$status" -gt 1 ]; then echo "grep failed with status $status."; exit 1; fi
+          echo "No placeholders or escape hatches found."
+      - name: Axiom audit
+        shell: bash
+        run: |
+          lake env lean scripts/AxiomAudit.lean | tee axioms.txt
+          if grep -Eq "sorryAx|Classical\.choice|ofReduceBool" axioms.txt; then
+            echo "Unexpected axiom dependency."; exit 1
+          fi
+          test "$(grep -c "axioms" axioms.txt)" -eq 15
+      - name: Paper-claim probes
+        run: lake env lean scripts/PaperClaimProbes.lean

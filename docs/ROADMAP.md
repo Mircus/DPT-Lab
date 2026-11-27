@@ -2,7 +2,7 @@
 
 ## v0.2 — starter
 
-| Mathematical claim | Lean declaration (scripts pending build) |
+| Mathematical claim | Lean declaration (built with Lean 4.19.0; see [VALIDATION.md](VALIDATION.md)) |
 |---|---|
 | Natural deduction soundness | `DPT.Derivation.sound` |
 | Budget monotonicity | `DPT.feasible_mono` |
