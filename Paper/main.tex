@@ -1,0 +1,860 @@
+\documentclass[11pt]{article}
+
+% -------------------- Packages --------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{geometry}
+\geometry{margin=1in}
+
+\usepackage{amsmath, amssymb, amsthm, mathtools}
+\usepackage{stmaryrd}
+\usepackage{mathpartir}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz-cd}
+\usepackage{xcolor}
+
+% -------------------- Metadata --------------------
+\title{\textbf{Dissipative Proof Theory via Resource-Bounded Curry--Howard}\\
+\large Costs, Credibility, Structural Feasibility, and the Geometry of Proofs}
+\author{Mirco A. Mannucci\\
+\small HoloMathics LLC}
+\date{Research draft v0.3 --- November 2026}
+
+% -------------------- Theorems --------------------
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+% -------------------- Macros --------------------
+\newcommand{\ctx}{\Gamma}
+\newcommand{\res}{\rho}
+\newcommand{\Res}{\mathcal{R}}
+\newcommand{\Cost}{\mathsf{cost}}
+\newcommand{\Cred}{\mathsf{cred}}
+\newcommand{\TTP}{\delta}
+\newcommand{\judg}[4]{#1 \vdash #2 : #3 \;\triangleright\; #4}
+\newcommand{\J}[2]{\llbracket #1 \rrbracket_{#2}}
+\newcommand{\Nat}{\mathbb{N}}
+\newcommand{\To}{\rightarrow}
+\newcommand{\Type}{\mathsf{Type}}
+\newcommand{\Prop}{\mathsf{Prop}}
+\newcommand{\Id}{\mathsf{Id}}
+\newcommand{\lam}{\lambda}
+\newcommand{\app}{\,}
+\newcommand{\pair}[2]{\langle #1,#2\rangle}
+\newcommand{\fst}{\mathsf{fst}}
+\newcommand{\snd}{\mathsf{snd}}
+\newcommand{\PiT}{\Pi}
+\newcommand{\SigmaT}{\Sigma}
+
+\newcommand{\op}{\oplus}
+\newcommand{\leqR}{\preceq}
+\newcommand{\unitR}{\mathbf{0}}
+
+% Slightly roomier paragraphs for readability (still arXiv-friendly).
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+
+% -------------------- Document --------------------
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In 2006, the author proposed (informally) a \emph{dissipative proof theory}: a refinement of ordinary proof theory in which derivations are decorated by quantities measuring the \emph{loss} of convincingness that may occur along inference steps. The original motivation was ultrafinitism: to treat feasibly consistent theories and their ``feasible truths'' on a footing analogous to classical consistency and classical truth, while acknowledging that infeasible derivations should not count as evidence.
+
+This note revisits that proposal through modern Curry--Howard lenses and a resource-bounded type-theoretic infrastructure. We present a lightweight dependent type-theoretic schema with a second judgemental component for structural resource costs, and distinguish those costs from operational measures such as time, space and checking effort. An antitone \emph{Truth Transfer Policy} (TTP) maps costs into credibility values, thereby recovering a formal dissipative semantics. We show how constructive first-order logic (FOL) embeds into the dependent fragment ($\Pi/\Sigma/\Id$), yielding a canonical way to associate costs and credibility to FOL proofs, and we explain how cut/application hides cost that normalization exposes.
+
+The resulting framework separates (i) a compositional \emph{cost calculus for proofs} from (ii) a tunable \emph{dissipation law} (the TTP). This yields a principled semantics for \emph{feasible truth}, supports proof-carrying cost certificates, and provides a direct bridge between ultrafinitistic motivations and contemporary quantitative/graded type theories.
+The revised version separates tree-size certificates from operational cost, proves an exact substitution accounting identity for proof skeletons, and introduces budget-indexed consequence and threshold evidence. A companion Lean 4 starter formalizes an intuitionistic propositional fragment and executable certificate checks. Full dependent substitution, operational cost adequacy and the model theory of feasible arithmetic remain research objectives. This revision adds a structural notion of feasibility, informed by the geometry of proofs, distinguishing size from redundancy, inferential detours, symmetry, and generative description. It gives a product-order extension of Truth Transfer Policies and states a limited programme for certified proof refactoring.
+\end{abstract}
+
+\textbf{Keywords:} Curry--Howard, resource-bounded type theory, dissipative proof theory, feasible truth, quantitative type theory, graded semantics, cut elimination, logical flow graphs, structural complexity, symmetry.
+
+\clearpage\tableofcontents\clearpage
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+
+Classical proof theory treats derivations as purely logical objects: if a formula has a proof, it is proved. Yet in mathematical practice, and especially in computational logic and formal verification, \emph{proofs are artifacts with costs}. A proof may exist but be too long to check or too expensive to produce or understand within a computational budget. This does not diminish its logical validity once correctly checked. The ultrafinitist impulse is precisely to respect this asymmetry: evidence must be \emph{feasible}.
+
+In earlier work, the author proposed informally a \emph{dissipative proof theory} in which inference steps may cause an explicit loss of ``convincingness,'' and ordinary proof theory becomes a zero-loss limit when the budget restriction is removed and the policy is constant one. The proposal was conceptually natural but lacked a canonical substrate for costs and a clean interaction with proof-as-program viewpoints.
+
+Today, resource-aware logics and type theories are mature enough to revisit the idea with more precision. Two ingredients are decisive:
+
+\begin{itemize}[leftmargin=1.2em]
+\item \textbf{Curry--Howard correspondence:} proofs can be treated as typed programs, and proof normalization corresponds to evaluation.
+\item \textbf{Resource-bounded typing:} types and typing judgements can be augmented with quantitative annotations (costs, grades, potentials, budgets) that compose rule-by-rule.
+\end{itemize}
+
+This paper gives a self-contained draft system that makes the dissipative proposal operational:
+\begin{enumerate}[leftmargin=1.2em]
+\item We define a dependent type theory with a \emph{cost component} in typing judgements.
+\item We define an antitone \emph{Truth Transfer Policy} (TTP) mapping costs to credibility.
+\item We embed first-order logic into the dependent fragment, obtaining costed proofs for FOL statements.
+\item We relate cut/application and normalization/cut-elimination to cost exposure.
+\end{enumerate}
+
+\subsection{What is new here?}
+The proposed contribution is not that costs can be tracked (many systems do so), but that the original dissipative interpretation becomes a modular \emph{semantic layer} over a compositional cost calculus:
+\[
+\text{(derivation)} \quad d \quad\leadsto\quad \Cost(d)=\res \quad\leadsto\quad \Cred(d)=\TTP(\res).
+\]
+Different applications can share the same cost calculus while choosing different TTPs to reflect trust policies, institutional verification norms, security levels, or operational constraints.
+
+\subsection{Roadmap}
+Section~\ref{sec:prelim} recalls the minimal Curry--Howard embedding of FOL into dependent types.
+Section~\ref{sec:resources} fixes the abstract algebra of resources.
+Section~\ref{sec:rbdtt} defines the resource-decorated dependent type theory.
+Section~\ref{sec:dissipation} defines dissipative semantics via Truth Transfer Policies.
+Section~\ref{sec:fol} gives an explicit FOL translation and cost extraction theorem.
+Section~\ref{sec:cut} explains cut/normalization as cost exposure.
+Section~\ref{sec:examples} gives worked examples.
+Sections~\ref{sec:semantics}--\ref{sec:impl} discuss semantics and implementation. Sections~\ref{sec:budget}--\ref{sec:lean} develop budgeted consequence, ultrafinitistic connections and the Lean laboratory.
+Section~\ref{sec:morphology} introduces structural feasibility and situates it in the geometry of proofs; it also distinguishes the companion laboratory from ProofScope. Appendices provide a denser rule sheet and extended examples.
+
+% ============================================================
+\section{Preliminaries: Curry--Howard and FOL as Types}
+\label{sec:prelim}
+
+We assume standard dependent type theory notation. Types live in universes $\Type_0, \Type_1,\dots$; propositions may be identified with types in a $\Prop$ universe, or simply treated as types with proof-irrelevance assumptions (not essential for this draft). For witness extraction use a proof-relevant universe: a propositional existential is not in general a dependent pair with computationally extractable first projection.
+
+The following correspondences are standard (and constructive):
+
+\begin{center}
+\begin{tabular}{lll}
+Logical connective & Type former & Proof term intuition\\ \hline
+$A \wedge B$ & $A \times B$ & pair $\pair{t}{u}$\\
+$A \to B$ & $A \to B$ & function $\lam x.t$\\
+$\forall x:D.\, P(x)$ & $\Pi x:D.\, P(x)$ & function in $x$\\
+$\exists x:D.\, P(x)$ & $\Sigma x:D.\, P(x)$ & pair $\pair{d}{p}$\\
+$s=t$ & $\Id_D(s,t)$ & identity evidence\\
+$\bot$ & $\mathbf{0}$ & no inhabitant\\
+$\neg A$ & $A \to \bot$ & refutation\\
+\end{tabular}
+\end{center}
+
+A first-order signature is encoded by types for domains and function symbols as terms; predicate symbols become type families $P(\vec{x}):\Prop$.
+
+The main point for us: any proof in the constructive natural deduction fragment under consideration can be translated to a term in $\Pi/\Sigma/\Id$-type theory. Once we have a cost judgement for terms, this immediately yields a cost judgement for FOL proofs.
+
+% ============================================================
+\section{Resource Algebras}
+\label{sec:resources}
+
+We abstract the notion of resource cost as an ordered commutative monoid. This supports additive cost accounting and comparisons to budgets.
+
+\begin{definition}[Resource Algebra]
+A \emph{resource algebra} is a structure
+\[
+(\Res, \op, \unitR, \leqR)
+\]
+where:
+\begin{enumerate}[leftmargin=1.2em]
+\item $(\Res,\op,\unitR)$ is a commutative monoid,
+\item $\leqR$ is a preorder on $\Res$,
+\item $\op$ is monotone: if $\res_1\leqR \res_1'$ and $\res_2\leqR \res_2'$, then
+$\res_1\op \res_2 \leqR \res_1'\op \res_2'$.
+\end{enumerate}
+\end{definition}
+
+\begin{remark}[Budgets and feasibility]
+A budget is an element $B\in \Res$. A proof term $t$ is \emph{feasible under $B$} if $\Cost(t)\leqR B$.
+\end{remark}
+
+\subsection{Examples}
+\begin{example}[Single-criterion costs]
+Take $\Res=\Nat$, $\op=+$, $\unitR=0$, and $\leqR$ the usual order.
+\end{example}
+
+\begin{example}[Multi-criteria costs]
+Take $\Res=\Nat^k$ with componentwise addition and preorder. Coordinates may represent additive work, cumulative allocation, I/O or inference counts. Peak space and parallel depth require a different composition operation (such as maximum for independent branches), not indiscriminate addition.
+\end{example}
+
+\begin{example}[Semiring/graded usage]
+In quantitative type theory, resource annotations often live in a semiring (or more generally, a partially ordered semiring) to represent variable usage. This can coexist with the ``global'' cost monoid by pairing two structures, e.g. usage grades $\times$ evaluation costs.
+\end{example}
+
+\subsection{Step costs}
+We will allow fixed overheads $\kappa_{\text{rule}}\in \Res$ for each inference rule. This separates the intrinsic cost of subproofs from the administrative cost of composing them.
+
+% ============================================================
+\section{A Resource-Decorated Dependent Type Theory}
+\label{sec:rbdtt}
+
+We present a minimal dependent type theory (DTT) with a cost judgement.
+The goal is not to compete with full-blown proof assistants, but to give a clear compositional core.
+
+\subsection{Judgements}
+We use judgements of the form:
+\[
+\judg{\ctx}{t}{A}{\res}
+\]
+read: in context $\ctx$, term $t$ has type $A$ with cost $\res$.
+
+Contexts are lists of typed variables $(x_1:A_1,\dots,x_n:A_n)$. For this draft we keep contexts ordinary; refinements can incorporate variable usage grades, potentials, or linearity constraints.
+
+\subsection{Core rules (selected)}
+We show representative rules; a fuller sheet is in Appendix~\ref{app:rules}.
+
+\paragraph{Variable.}
+\[
+\inferrule*[right=Var]
+{ }
+{\judg{\ctx,x:A}{x}{A}{\kappa_{\text{var}}}}
+\]
+
+\paragraph{Dependent function types ($\Pi$).}
+\[
+\inferrule*[right=$\Pi$-I]
+{\judg{\ctx,x:A}{t}{B}{\res}}
+{\judg{\ctx}{\lam x.t}{\PiT x:A.\, B}{\res \op \kappa_{\Pi I}}}
+\]
+
+\[
+\inferrule*[right=$\Pi$-E]
+{\judg{\ctx}{f}{\PiT x:A.\, B}{\res_f} \\
+ \judg{\ctx}{a}{A}{\res_a}}
+{\judg{\ctx}{f\,a}{B[a/x]}{\res_f \op \res_a \op \kappa_{\Pi E}}}
+\]
+
+\paragraph{Dependent pair types ($\Sigma$).}
+\[
+\inferrule*[right=$\Sigma$-I]
+{\judg{\ctx}{a}{A}{\res_a} \\
+ \judg{\ctx}{b}{B[a/x]}{\res_b}}
+{\judg{\ctx}{\pair{a}{b}}{\SigmaT x:A.\, B}{\res_a \op \res_b \op \kappa_{\Sigma I}}}
+\]
+
+\[
+\inferrule*[right=$\Sigma$-E]
+{\judg{\ctx}{p}{\SigmaT x:A.\, B}{\res_p}}
+{\judg{\ctx}{\fst(p)}{A}{\res_p \op \kappa_{\fst}}}
+\qquad
+\inferrule*[right=$\Sigma$-E2]
+{\judg{\ctx}{p}{\SigmaT x:A.\, B}{\res_p}}
+{\judg{\ctx}{\snd(p)}{B[\fst(p)/x]}{\res_p \op \kappa_{\snd}}}
+\]
+
+\paragraph{Identity type ($\Id$).}
+We assume standard formation/introduction and a (possibly) propositional eliminator.
+For the draft, it suffices that identity proofs have costs and compose.
+
+\subsection{Structural properties and the limits of additive accounting}
+Fix a well-formed ordinary type theory and an explicit derivation tree $d$. Define its structural cost by
+\[
+ C(d)=\kappa_{r(d)}\oplus\bigoplus_{e\text{ immediate premise of }d}C(e).
+\]
+This is a cost of a derivation, not necessarily a cost of its erased term. Conversion evidence, type formation and signature lookups must either be explicitly counted or explicitly excluded. In this draft the object-cost model excludes those auxiliary operations unless they are represented by charged nodes. We additionally assume $\unitR\leqR r$ for all $r$ when making claims that adding work cannot decrease cost.
+
+\begin{proposition}[Structural cost extraction]
+For any finite derivation with fixed rule labels and overheads, $C(d)$ exists and is unique. Under erasure of the decoration, no new logical judgements are introduced.
+\end{proposition}
+\begin{proof}
+Induction on the derivation tree yields the unique cost. Erasing costs at each rule recovers the original rule; induction gives the underlying derivation.
+\end{proof}
+
+Weakening by unused assumptions preserves structural cost if no extra weakening or formation nodes are charged. Ordinary substitution and subject reduction hold at the level of logical typing in the underlying theory, but they do not imply an additive bound on the resulting proof object. A substitution that copies its argument $m$ times must account for those $m$ copies. Section~\ref{sec:cut} proves an exact identity in a binder-free skeleton model. Extending it to dependent terms requires capture-avoiding substitution and accounting for occurrences in types and conversion evidence.
+
+% ============================================================
+\section{Dissipation as a Semantic Layer}
+\label{sec:dissipation}
+
+The original dissipative idea was: a derivation may lose convincingness along steps. We now make this precise by separating:
+\begin{enumerate}[leftmargin=1.2em]
+\item a resource cost $\Cost(t)\in \Res$ extracted compositionally from the typing derivation;
+\item a policy mapping costs to credibility.
+\end{enumerate}
+
+\subsection{Truth Transfer Policies (TTPs)}
+\begin{definition}[Truth Transfer Policy]
+Fix a resource algebra $(\Res,\op,\unitR,\leqR)$. A \emph{Truth Transfer Policy} is an antitone map
+\[
+\TTP:\Res \to [0,1]
+\]
+such that if $\res\leqR \res'$ then $\TTP(\res)\ge \TTP(\res')$ (more cost yields no more credibility).
+\end{definition}
+
+\begin{remark}
+For a normalized policy $\TTP(\unitR)=1$, one may strengthen $\TTP$ by a submultiplicativity constraint
+\[
+\TTP(\res_1\op \res_2)\;\le\;\TTP(\res_1)\cdot \TTP(\res_2),
+\]
+capturing ``credibility dissipates under composition.'' This is optional but conceptually close to the 2006 narrative.
+\end{remark}
+
+For scalar additive cost the exponential policy $\delta(n)=q^n$ with $0<q<1$ is multiplicative. For vector cost, $\delta(r)=\exp(-\sum_i\alpha_i r_i)$, with nonnegative weights, has the same property. A hard budget indicator is antitone but in general not multiplicative. Its submultiplicativity holds when zero is least, since if one component exceeds the budget so does the sum. Antitonicity alone does not imply submultiplicativity: $\delta(n)=1/(n+1)$ is a counterexample at $n=m=1$.
+
+\subsection{Recovering the original rule-local transfer policies}
+The 2006 account \cite{MannucciCherubin2006} assigns credibility to the premises and uses a transfer operator for each inference rule. In particular, the output does not exceed the least input credibility for a rule with premises. The global cost-to-score map above is a special construction, not the full generality of that idea.
+
+Let $P_r:[0,1]^k\to[0,1]$ be monotone in each argument and satisfy $P_r(x_1,\ldots,x_k)\leq\min_i x_i$ for $k>0$. Assign initial credibility to leaves and propagate recursively along the tree. Then the credibility of the root is bounded by that of every leaf, by induction along each path. A rule-local multiplicative example is
+\[
+ P_r(x_1,\ldots,x_k)=q^{\kappa_r}\prod_{i=1}^k x_i,
+ \qquad 0<q\leq 1.
+\]
+When each leaf has score $q^{\kappa_r}$, induction proves that the root score is exactly $q^{C(d)}$, for additive scalar costs. Thus the original local transfer and the new global cost policy agree in this special case. If initial evidence has heterogeneous credibility, write a leaf score as $a_lq^{\kappa_l}$; the resulting score is $q^{C(d)}\prod_l a_l$. The extra product is not determined by structural cost alone. Correlated or shared evidence requires additional modelling: multiplication is a policy, not a claim of statistical independence or a posterior probability.
+
+\subsection{Credibility of proofs}
+Given a typed term $\judg{\ctx}{t}{A}{\res}$, define its credibility as:
+\[
+\Cred(d) \;:=\; \TTP(C(d)).
+\]
+We can also define \emph{budget feasibility} (hard cutoff) and \emph{soft dissipation} simultaneously:
+\[
+t \text{ is feasible under } B \iff \res\leqR B,\qquad
+\Cred_B(d) := \mathbf{1}_{\res\leqR B}\cdot \TTP(\res).
+\]
+
+\subsection{Feasible truth}
+For a proposition/type $A$ in context $\ctx$, define:
+\[
+\mathsf{FT}_B(A) \;:=\; \sup\{\Cred_B(d) \mid d\text{ derives }\ctx\vdash t:A\text{ for some }t\}.
+\]
+Thus $\mathsf{FT}_B(A)\in [0,1]$ measures the supremal credibility of feasible evidence, with $\sup\varnothing=0$. We suppress the context and cost model from the notation. A zero score is not a proof of falsity, and a supremum need not be attained.
+
+\begin{remark}
+Other choices are possible: $\inf$ for robust truth, averaging for probabilistic evidence, or Pareto frontiers for multi-criteria resources.
+\end{remark}
+
+% ============================================================
+\section{From First-Order Logic to Costed Proofs}
+\label{sec:fol}
+
+We now describe a translation from a standard natural deduction system for FOL into the dependent fragment of DTT. This translation is standard; the point is that it becomes a \emph{cost extraction pipeline}.
+
+\subsection{Signatures}
+Let a first-order signature $\Sigma$ consist of:
+\begin{itemize}[leftmargin=1.2em]
+\item a domain type $D:\Type$;
+\item function symbols $f:D^n\to D$ as terms of function type;
+\item predicate symbols $P:D^n\to \Prop$ as type families.
+\end{itemize}
+Equality is treated as $\Id_D$.
+
+\subsection{Translation}
+Write $\mathcal{T}(\varphi)$ for the type corresponding to the formula $\varphi$.
+Define:
+\[
+\mathcal{T}(P(t_1,\dots,t_n)) := P(t_1,\dots,t_n),
+\quad
+\mathcal{T}(\varphi\wedge\psi):=\mathcal{T}(\varphi)\times \mathcal{T}(\psi),
+\]
+\[
+\mathcal{T}(\varphi\to \psi):=\mathcal{T}(\varphi)\to \mathcal{T}(\psi),
+\quad
+\mathcal{T}(\forall x.\varphi):=\PiT x:D.\, \mathcal{T}(\varphi),
+\quad
+\mathcal{T}(\exists x.\varphi):=\SigmaT x:D.\, \mathcal{T}(\varphi).
+\]
+
+A constructive natural deduction proof $\pi$ of $\varphi$ is mapped to a term $t_\pi$ of type $\mathcal{T}(\varphi)$.
+
+The displayed translation is for a constructive fragment. Add sum types and their eliminator for disjunction, an empty type for falsity, and identity elimination for equality. Existential elimination requires the usual eigenvariable condition. In a proof-irrelevant Lean encoding, existential evidence in \texttt{Prop} is not generally extractable as data; a dependent pair in \texttt{Type} is the appropriate witness-producing encoding. Classical derivations require an explicit classical principle or a specified negative translation, with its costs charged. The Lean prototype below formalizes only $\wedge,\to,\bot$ and atoms.
+
+\subsection{Cost extraction theorem}
+\begin{theorem}[Costed constructive translation (schematic)]
+Fix a resource algebra and rule overheads $\kappa_{\text{rule}}$.
+Given any constructive natural deduction proof in the displayed fragment $\pi$ of $\varphi$, its Curry--Howard translation $t_\pi$ is typable in the resource-decorated DTT:
+\[
+\judg{\ctx_\pi}{t_\pi}{\mathcal{T}(\varphi)}{\res_\pi}
+\]
+where $\res_\pi$ is computed compositionally from the structure of $\pi$.
+\end{theorem}
+
+\begin{remark}[Interpretation]
+The selected cost model may represent: (i) size of proof term, (ii) number of inference steps, (iii) proof-checking time in a kernel, (iv) interactive steps in a proof assistant, or (v) a vector aggregating several of these.
+\end{remark}
+
+% ============================================================
+\section{Cut, Normalization, and Cost Exposure}
+\label{sec:cut}
+
+One of the core intuitions behind the original dissipative viewpoint is that \emph{cut hides complexity}, while cut elimination exposes it. In Curry--Howard terms:
+\[
+\text{implicational cut (informally)} \;\sim\; \text{application} \quad f\,a,
+\qquad
+\text{cut elimination} \;\sim\; \beta\text{-reduction}.
+\]
+
+\subsection{Why application hides cost}
+The typing rule for application composes costs:
+\[
+\Cost(f\,a) = \Cost(f)\op \Cost(a)\op \kappa_{\Pi E}.
+\]
+But the \emph{semantic} work may be much larger if evaluation duplicates $a$ inside $f$ (or triggers recursion). Thus there are at least two notions:
+\begin{itemize}[leftmargin=1.2em]
+\item \textbf{Proof-object cost:} size/structure of the derivation object.
+\item \textbf{Evaluation/normalization cost:} the cost of reducing to normal form.
+\end{itemize}
+Dissipative proof theory is naturally compatible with either, and in many contexts one wants both.
+
+\subsection{Two-layer accounting}
+A robust formulation uses a pair:
+\[
+\judg{\ctx}{t}{A}{(\res_{\text{obj}},\res_{\text{nf}})}
+\]
+where $\res_{\text{obj}}$ tracks derivation size and $\res_{\text{nf}}$ tracks normalization cost. The second component, when defined by an explicit operational semantics, can reveal the hidden complexity of cuts.
+
+There is no universal inequality comparing normalization steps with normal-form size. A term already in normal form takes zero reduction steps, and a projection can discard a large subterm. Conversely, a single substitution can expand a shared argument many times. We therefore replace the earlier schematic normalization inequality by two statements with explicit hypotheses.
+
+\subsection{An exact duplication law}
+Let $T$ be the set of binary trees generated by a fixed leaf $a$, a distinguished hole $\square$, and a binary node $N(t,u)$. Define the unit node count $s$, hole count $h$, and replacement $t[u]$ recursively: $s(a)=s(\square)=1$, $s(N(t,v))=1+s(t)+s(v)$; $h(a)=0$, $h(\square)=1$, $h(N(t,v))=h(t)+h(v)$. Replacement acts on every hole, without recursively replacing holes inside the inserted tree.
+
+\begin{theorem}[Exact replacement accounting]\label{thm:plug}
+For all $t,u\in T$,
+\[
+ s(t[u])+h(t)=s(t)+h(t)s(u).
+\]
+\end{theorem}
+\begin{proof}
+For a fixed leaf both sides equal one; for a hole both equal $s(u)+1$. At a binary node, add the induction hypotheses and the unit cost of the root, and use distributivity of multiplication over addition.
+\end{proof}
+For $m=h(t)$, the net size increase is $m(s(u)-1)$. Single-use substitution ($m=1$) is therefore fundamentally different from contraction. This identity describes a binder-free skeleton, not a general substitution theorem for dependent typing. It isolates the resource effect that a graded variable-usage calculus must control.
+
+\subsection{A shared proof versus its tree expansion}
+Let $A$ be an atomic proposition, $P_0=A$ and $P_{n+1}=P_n\wedge P_n$. In a context with $a:A$, define $p_0=a$ and $p_{n+1}=\langle p_n,p_n\rangle$. A shared sequence of definitions needs only $n+1$ distinct proof nodes (excluding types and administrative syntax); its unfolded tree has $S_0=1$, $S_{n+1}=2S_n+1$.
+\begin{proposition}[Exponential exposure]\label{thm:dup}
+The unfolded tree contains $S_n=2^{n+1}-1$ nodes.
+\end{proposition}
+\begin{proof}
+Induction, using $2(2^{n+1}-1)+1=2^{n+2}-1$.
+\end{proof}
+This is an exponential separation between a particular representation and its expansion. It is not a lower bound on all proofs of a formula, on total encoded type size, or on evaluation using sharing. With a cost model that explicitly charges at least one unit for each emitted output node, normalization work is at least the normal-form node count; counting only reduction steps does not yield that theorem.
+
+\subsection{Towards operational cost adequacy}
+Introduce a separate evaluation relation $t\Downarrow^{w}v$ parameterized by a strategy (call-by-value, call-by-name or call-by-need) and a unit of work. A bound judgement $t:A\triangleright b$ is operationally adequate when it implies that evaluation, under its stated environment hypotheses, terminates with $w\leqR b$. This is a target theorem, not implied by structural extraction. Potential-based resource analysis offers a methodology for proving such bounds \cite{HoffmannJost2022}. For peak memory one needs a high-water-mark semantics and for parallel span one needs a critical-path composition; neither follows from the simple additive monoid.
+
+% ============================================================
+\section{Worked Examples}
+\label{sec:examples}
+
+This section illustrates (i) compositional cost assignment and (ii) dissipative credibility.
+
+\subsection{Example 1: Modus ponens}
+Let $A,B:\Prop$ and assume $f:A\to B$ and $a:A$.
+Then, by application:
+\[
+\judg{\ctx}{f}{A\to B}{\res_f}
+\quad\text{and}\quad
+\judg{\ctx}{a}{A}{\res_a}
+\quad\Rightarrow\quad
+\judg{\ctx}{f\,a}{B}{\res_f\op\res_a\op\kappa_{\Pi E}}.
+\]
+Credibility becomes:
+\[
+\Cred(f\,a)=\TTP(\res_f\op\res_a\op\kappa_{\Pi E}).
+\]
+Thus modus ponens is not ``free'': it dissipates by a policy-determined amount.
+
+\subsection{Example 2: Existential introduction and extraction}
+Suppose we have $d:D$ and $p:P(d)$. Then
+\[
+\judg{\ctx}{d}{D}{\res_d},\quad \judg{\ctx}{p}{P(d)}{\res_p}
+\Rightarrow
+\judg{\ctx}{\pair{d}{p}}{\exists x:D.\,P(x)}{\res_d\op\res_p\op\kappa_{\Sigma I}}.
+\]
+Projection adds overhead:
+\[
+\Cost(\fst(\pair{d}{p})) = \res_d\op\res_p\op\kappa_{\Sigma I}\op\kappa_{\fst}.
+\]
+In practice, if one wants projections to be cheap, one calibrates $\kappa_{\fst}$ small and/or uses a notion of cost that counts only kernel-checking steps rather than term size.
+
+\subsection{Example 3: A budget-sensitive proof search statement}
+Let $\varphi(n)$ be ``there exists $k\le n$ with property $Q(k)$'', encoded as:
+\[
+\exists k:D.\, (k\le n)\wedge Q(k)
+\]
+(or in a finite domain representation). A constructive proof is a witness-producing program that searches up to $n$.
+
+In $\Res=\Nat$ with additive costs, the normalization cost is typically $\Theta(n)$ for a linear scan, but can be $\Theta(\log n)$ if additional monotonicity or ordered-search hypotheses allow binary search and each query has constant cost.
+
+The dissipative interpretation distinguishes:
+\begin{itemize}[leftmargin=1.2em]
+\item for small $n$ and fixed budget $B$, the statement may be feasibly true (a witness is produced under $B$);
+\item for large $n$, the chosen witness-producing procedure may exceed its budget. The statement itself is infeasible only if no admissible alternative proof meets the budget.
+\end{itemize}
+
+\subsection{Example 4: Induction as an amplifier of hidden cost}
+Encoding induction in type theory typically uses either an eliminator for $\Nat$ or well-founded recursion.
+Costs then satisfy a recurrence:
+\[
+\Cost(\mathsf{rec}(n)) = \Cost(\mathsf{step})\op \Cost(n)\op \text{(cost accumulated across }n\text{ steps)}.
+\]
+For a fixed iteration strategy with a constant positive per-step cost, execution work grows at least linearly in the number of iterations. This does not imply that the theorem has no shorter proof or that checking the compact induction argument itself is expensive.
+
+% ============================================================
+\section{Semantics and Related Structures}
+\label{sec:semantics}
+
+This draft is primarily proof-theoretic. Still, the structure aligns with known semantic frameworks.
+
+\subsection{Quantitative/graded semantics}
+Many modern systems interpret resource annotations via semiring- or quantale-valued models. In our setting, the key abstract ingredients are:
+\begin{itemize}[leftmargin=1.2em]
+\item a monoidal preorder of costs $(\Res,\op,\unitR,\leqR)$;
+\item an antitone dissipation map $\TTP:\Res\to [0,1]$.
+\end{itemize}
+One can view $\TTP$ as a ``forgetful'' map from a rich resource world to a simple credibility world, or as a valuation. Quantitative type theory records variable usage and can provide the multiplicities needed by our accounting law \cite{Atkey2018}; polynomial-time dependent types provide a distinct route to operational guarantees \cite{Atkey2024}. Neither establishes a credibility policy by itself.
+
+\subsection{Connection with linear logic}
+Linear logic isolates duplication and disposal of assumptions (via modalities). Since duplication drives blow-ups in normalization cost, linear/affine disciplines provide one route to certifiable bounds. Mixed linear/non-linear systems show how ordinary intuitionistic reasoning can be recovered while controlling resource behavior.
+
+\subsection{Feasible truth as a semantics}
+The map $A\mapsto \mathsf{FT}_B(A)$ yields a semantics of propositions indexed by budgets $B$. It is not Boolean and not necessarily Heyting: it is a quantitative semantics reflecting evidence availability. This matches the informal ultrafinitist stance while remaining compatible with classical meta-reasoning about the system.
+
+% ============================================================
+\section{Implementation Notes and Applications}
+\label{sec:impl}
+
+\subsection{Proof-carrying cost certificates}
+The judgement $\judg{\ctx}{t}{A}{\res}$ can be packaged as a certificate:
+\[
+(A,\; t,\; \res)
+\]
+such that a small kernel checks both typing and that the claimed cost upper-bounds the derived cost. This supports:
+\begin{itemize}[leftmargin=1.2em]
+\item \textbf{auditable proofs} with explicit computational budgets,
+\item \textbf{resource-aware verification} pipelines,
+\item \textbf{security policies} where high-cost derivations are down-weighted.
+\end{itemize}
+
+\subsection{Institutional truth transfer policies}
+Different institutions may choose different $\TTP$:
+\begin{itemize}[leftmargin=1.2em]
+\item \textbf{Hard feasibility:} $\TTP(\res)=1$ if $\res\leqR B$ else $0$.
+\item \textbf{Exponential decay:} $\TTP(\res)=e^{-\alpha \cdot \|\res\|}\quad(\alpha\geq 0)$.
+\item \textbf{Piecewise policies:} strong trust under a threshold, slow decay after, sharp cutoff at an upper bound.
+\end{itemize}
+This captures the original ``dissipative'' intuition without baking psychology into the proof calculus.
+
+\subsection{Outlook: probabilistic and interactive costs}
+Costs can be randomized (expected cost), distributional (risk-aware), or interactive (human-in-the-loop proof production). The same architecture supports these by changing $\Res$ and $\TTP$.
+
+% ============================================================
+\section{Budgeted Consequence and Feasible Truth}\label{sec:budget}
+
+Write $\Gamma\vdash_B A$ if there exists a derivation $d$ of $A$ with $C(d)\leqR B$. For the following results, assume zero is least and costs combine monotonically. The inference policy is part of the model; the relation is not intended to replace ordinary consequence.
+
+\begin{theorem}[Budget laws]\label{thm:budget}
+The relation $\vdash_B$ has the following properties:
+\begin{enumerate}[leftmargin=1.5em]
+\item If $B\leqR B'$ and $\Gamma\vdash_B A$, then $\Gamma\vdash_{B'} A$.
+\item If $\Gamma\vdash_B A$, then $\Gamma\vdash A$ in the underlying logic.
+\item If $\Gamma\vdash_b A\to C$ and $\Gamma\vdash_c A$, then $\Gamma\vdash_{b\oplus c\oplus\kappa_{\Pi E}} C$.
+\item For any finite derivation of $A$, some budget suffices; hence $\bigcup_B\vdash_B$ is ordinary consequence when every rule has a finite cost.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+The first assertion is transitivity of the resource preorder; the second follows by erasure. For the third, choose the witnessing derivations and compose them by application, applying monotonicity of $\oplus$. The fourth takes the structural cost of the given derivation as a budget.
+\end{proof}
+
+Fixed-budget consequence need not satisfy unrestricted cut. For a simple weighted path calculus, take only the edges $a\to b$ and $b\to c$, each costing one, and composition by concatenation. At budget one, $a$ reaches $b$ and $b$ reaches $c$ but $a$ does not reach $c$. This counterexample concerns a path calculus; Theorem~\ref{thm:budget} states the corresponding valid resource-graded composition law for natural deduction.
+
+\subsection{Minimum cost and threshold evidence}
+For scalar natural-number cost define
+\[
+ m_\Gamma(A)=\min\{C(d): d\text{ derives }A\},
+\]
+with $m_\Gamma(A)=\infty$ if no proof exists. A nonempty set of natural numbers has a minimum, without implying it can be found effectively. Consequently, for an antitone policy,
+\[
+ \mathsf{FT}_B(A)=
+ \begin{cases}\delta(m_\Gamma(A))&m_\Gamma(A)\leq B,\\0&\text{otherwise}.\end{cases}
+\]
+It follows by selecting a minimum-cost proof and comparing every other proof with it. In particular $\mathsf{FT}_B$ is monotone in $B$. For partial orders there may instead be several incomparable minimal costs or no minimum; the supremum definition is more general.
+
+It is useful to distinguish a zero-valued proof from an absent proof by retaining a threshold judgement
+\[
+ E_{B,k}(A)\quad\Longleftrightarrow\quad
+ \exists d\;(d:A,\ C(d)\leqR B,\ k\leq\delta(C(d))).
+\]
+For nonnegative scores $E_{B,0}(A)$ is exactly feasibility. The threshold relation is monotone in $B$ and antitone in $k$. For real scores, $E_{B,k}$ implies $\mathsf{FT}_B\geq k$; the converse at equality may fail when the supremum is not attained (or when there is no proof and $k=0$). These distinctions matter for auditable evidence.
+
+\subsection{Transfer and optimal evidence}
+For an exponential policy $\delta(n)=q^n$ and budgets $b,c$, the composite proof gives a credibility lower bound $q^{b+c+\kappa}$, where $\kappa$ is the application charge. If the individual proofs have exact costs $m,n$, their composite score is exactly $q^{\kappa}\delta(m)\delta(n)$. An alternative proof of the conclusion can have higher credibility. More generally, an antitone policy supplies the bound $\delta(b\oplus c\oplus\kappa)$; a submultiplicative policy supplies an upper bound on the score of that particular composite, not an upper bound on the best proof of the conclusion.
+
+\section{Returning to Ultrafinitism}\label{sec:uf}
+
+Mannucci and Cherubin's 2006 project \cite{MannucciCherubin2006} investigates fuzzy initial segments and feasibly consistent theories. The present approach reinterprets the proof-theoretic side as a cost-indexed layer. Three questions must be kept apart: whether a formula is valid or derivable; whether evidence is available within a resource horizon; and how that evidence is valued. No change in an institutional budget changes the ordinary interpretation of a previously verified theorem.
+
+For a theory $T$, define its first contradiction cost $m_T(\bot)$ as above. Call it $B$-consistent when there is no derivation of $\bot$ costing at most $B$. For $b\leq B$, $B$-consistency implies $b$-consistency. Ordinary consistency is equivalent to $B$-consistency for every finite budget (assuming finite costs for all finite derivations). A classically inconsistent theory may therefore be consistent at small budgets. For example, if the only initial assumptions are $P$ and $P\to\bot$, the unit-node propositional system below has a contradiction of cost three and none of cost one or two: a hypothesis cannot conclude $\bot$, and no one-premise rule can produce it from either assumption at cost two.
+
+A nonincreasing arithmetic membership function can be induced from an explicitly specified access problem. For instance, take $c(n)=n$ as the cost of reaching numeral $n$ by $n$ successor steps, and set $G_B(n)=\mathbf1_{n\leq B}q^n$, $0<q<1$. It has $G_B(0)=1$, is nonincreasing, and is zero beyond $B$. This is an example of a fuzzy initial-segment profile, not a full arithmetic model or an interpretation of all logical connectives. Binary representations and alternative proof routes change the access cost; a substantive ultrafinitistic semantics must justify the chosen presentation and closure properties.
+
+\subsection{A resource frontier rather than one universal score}
+For cost vectors, retain the set of attainable costs $\mathcal C_\Gamma(A)$ and its upward closure $\mathcal U_\Gamma(A)=\{b:\exists c\in\mathcal C_\Gamma(A),c\leqR b\}$. In $\Nat^k$, Dickson's lemma guarantees that this upward-closed set has a finite set of minimal generators, though finding them can be undecidable in a general proof system. For example two certified routes with costs $(2,10)$ and $(7,3)$ are incomparable: a budget $(5,5)$ admits neither, while $(8,5)$ admits the latter. A scalar score is a policy-dependent view of that frontier, not the frontier itself.
+
+\section{Structural Feasibility and the Geometry of Proofs}\label{sec:morphology}
+
+A cost calculus based on the number of rule applications captures only one aspect of feasible evidence. Two equally long proofs may differ dramatically in their organization: one may repeat essentially the same argument in many cases, another may identify a common invariant and derive those cases uniformly. Conversely, a very short proof invoking an unfamiliar theorem may demand more conceptual work than a longer elementary derivation. The proposal here is to enrich the original Truth Transfer Policy by the \emph{morphology} of the proof: its internal organization and the resources needed to grasp and reuse it. This is a refinement of the notion of access to truth, not a modification of logical validity.
+
+\subsection{Geometric antecedents}
+
+This direction has substantial antecedents. Statman's thesis \cite{Statman1974} introduced a graph-based approach to structural complexity in natural deduction. Girard's proof nets and geometry of interaction \cite{Girard1987,Girard1989,DanosRegnier1989} replace aspects of sequential syntax by geometric structure or dynamics. Buss \cite{Buss1991} introduced logical flow graphs of sequent proofs, tracing occurrences of formulas rather than merely the dependency of one lemma on another.
+
+Carbone's work develops this geometric programme in remarkable detail. Flow graphs and interpolation \cite{Carbone1997}, graph duplication \cite{Carbone1999a}, transformations of cycles \cite{Carbone1999b}, and the studies of cyclic expansion, streams and strings \cite{Carbone2001,Carbone2002a,Carbone2002b} expose structure concealed by an inference count. The survey with Semmes \cite{CarboneSemmes1997} and their monograph \cite{CarboneSemmes2000} connect cut elimination, implicit descriptions and symmetry. Their paper on combinatorial geometry and symmetry \cite{CarboneSemmes1999} is especially germane here. Carbone's work on cycling and feasibility \cite{Carbone2000} directly addresses the compression of proofs concerning very large numbers. These are not incidental parallels to ultrafinitism: they show why the internal organization of a derivation matters to its effective size. Further connections to deduction pathways and combinatorial proofs appear in \cite{Carbone2005,Carbone2010,Hughes2006}.
+
+A particularly instructive result is Carbone's reformulation of Statman's genus phenomenon \cite{Carbone2009}: graphs of arbitrarily high genus can be encoded in cut-free proofs. Thus absence of cuts does not imply a geometrically uncomplicated proof. This does not say that every proof of a given conclusion has large genus, nor that genus determines human difficulty. Arana and Stafford \cite{AranaStafford2023} examine this distinction in depth and argue that genus fails as a general measure of the difficulty of discovering proofs. Their critique is a reason to retain several dimensions of feasibility rather than substitute genus for length.
+
+There are related but distinct lines of work. Symmetry rules can shorten formal derivations in particular proof systems \cite{Krishnamurthy1985}; algorithmic introduction of quantified cuts can recover compact representations from cut-free proofs \cite{Hetzl2014,LeitschLettmann2018}. Lange's analysis of explanation, especially symmetry, salience and simplicity \cite{Lange2017}, addresses why a proof may explain more than its logical conclusion. Our aim is not to claim priority for geometry, symmetry or compression, but to bring these insights into the resource-indexed semantics of feasible evidence.
+
+\subsection{Which graph? Which complexity?}
+
+Fix a calculus, an environment $L$ of available definitions and lemmas, and a specified representation of derivations. At least four objects must be distinguished:
+\begin{itemize}[leftmargin=1.2em]
+\item The derivation tree, which records rule applications and duplicated subderivations.
+\item A shared term or dependency DAG, which records reuse and can be much smaller than the unfolded tree.
+\item The logical flow graph, whose vertices and edges track formula occurrences under the rules of the chosen calculus. Unlike a dependency DAG, this may have oriented cycles in proofs with cuts.
+\item A conceptual graph, whose vertices represent meaningful mathematical moves, and whose edges may be heuristic unless independently certified.
+\end{itemize}
+No canonical identification of these four objects is assumed. In particular, a genus computed on a Lean declaration dependency graph is not automatically the genus studied by Statman or Carbone. Each measurement must name the graph extraction, normalization conventions and background library. Genus is the minimum genus of a closed orientable surface admitting an embedding of the relevant underlying undirected graph; counting crossings in one arbitrary drawing does not compute it.
+
+\begin{definition}[Structural profile]
+For an explicitly represented derivation $d$, let $S_{L,E}(d)$ be a vector of nonnegative structural costs relative to library $L$ and, where relevant, an epistemic agent $E$. Candidate coordinates include:
+\[
+ S_{L,E}(d)=(r(d),\tau(d),g(d),k_L(d),w_E(d)).
+\]
+Here $r$ measures repeated structure, $\tau$ certified or syntactically specified detours, $g$ the genus of a specified proof graph, $k_L$ a description cost, and $w_E$ a cognitive or conceptual cost. Different experiments may instantiate only a subset. These coordinates are proposals for measurement, not universal invariants or a claim of an objective aesthetic scale.
+\end{definition}
+
+For instance, if $T(d)$ is a finite tree of labelled proof nodes and $D(d)$ its maximally shared DAG under equality of appropriately scoped, typed subtrees, then $r(d)=|T(d)|-|D(d)|$ is an exact duplication measure for that encoding. It does not identify semantic repetition. A beta-redex count is a computable syntactic detour proxy, not the cost of all possible normalization sequences. A depth or frontier-width measure of a DAG describes a chosen dependency structure, not necessarily the memory of a human reader. An apparently redundant argument can be pedagogically indispensable. Missing or unmeasured coordinates are unknown, not zero.
+
+\subsection{Simplicity as generative description}
+
+Fix a typed language $\mathcal G$ of admissible proof schemas, a code-length function $\ell$, and a partial expansion procedure $U_L$ whose successful outputs are checked derivations in the chosen calculus. A representation-relative generative complexity is
+\[
+ K_{L,\mathcal G}(d)=\inf\{\ell(a):a\in\mathcal G,\ U_L(a)=d\},
+\]
+with value $+\infty$ if there is no generator. Equality may instead be taken modulo an explicitly chosen, decidable representation equivalence. An explicit generator gives an upper bound; a minimum need not be effectively obtainable for unrestricted generators. A distinct theorem-level problem permits any checked proof of $A$ rather than reproduction of $d$. The language must charge for newly introduced definitions and lemmas or explicitly declare their availability in $L$. Otherwise any proof can be hidden behind a fresh name. Description size must also be distinguished from the time required to expand or check a generator.
+
+To make the notion mathematically meaningful, $\mathcal G$ might allow abstraction of a reusable lemma, induction, symmetry transport and typed instantiation. Arbitrary byte compression is not thereby an explanation. In a restricted finite grammar one can enumerate generators within a fixed size bound when their checking is decidable.
+
+\begin{example}[Symmetry and certified reuse]
+Suppose a finite group $G$ acts on a finite set $X$ of cases and we must prove $P(x)$ for all $x\in X$. Assume a checked transport principle $P(x)\Rightarrow P(gx)$ for every $g\in G$. Choose one representative per orbit and prove $P$ there. Every case follows by transport. If there are $m$ orbits and $n=|X|$, this replaces $n$ independent case proofs by $m$ representative proofs, a common transport proof and orbit witnesses. This can reduce description cost even when the fully expanded derivation remains large. The cost of discovering and proving the action and transport, as well as producing witnesses, cannot simply be ignored. A symmetry deficit such as $n-m$ counts potential repeated cases under an identified action, not the intrinsic complexity of an arbitrary proof.
+
+For a familiar example, the involution $k\mapsto n+1-k$ on $\{1,\ldots,n\}$ gives $2\sum_{k=1}^n k=n(n+1)$ by reindexing. Its merit is the common pair-sum principle, not a claim that it always has a smaller formal proof than induction. In the same way, abstraction may reveal a principle that generates an entire family of results.
+\end{example}
+
+\subsection{Structural Truth Transfer Policies}
+
+Let $P_\Gamma(A)$ denote the set of checked derivations of $A$ from $\Gamma$ in a fixed environment. For a finite set of instantiated coordinates write
+\[
+ \mathbf C_{L,E}(d)=(C_{\rm operational}(d),C_{\rm structural}(d))\in R,
+\]
+where $R$ is a product of ordered nonnegative cost domains (and includes only the operational costs actually specified). A structural TTP is an antitone map $\delta_{L,E}:R\to[0,1]$. The earlier scalar theory is recovered by retaining only its original cost coordinate. Define
+\[
+ \mathsf{FT}_{L,E,b}(A)=
+ \sup\{\delta_{L,E}(\mathbf C_{L,E}(d)):
+ d\in P_\Gamma(A),\ \mathbf C_{L,E}(d)\leq b\},
+\]
+again with empty supremum zero. The vector order is componentwise. A weighted exponential is an optional scalarization, not part of the definition. The score values accessibility of evidence under a policy; it is neither a probability of validity nor a measure of truth in a model. The epistemic agent may be a machine, a human mathematician, or a collaborative system.
+
+\begin{proposition}[Dominance and feasible evidence]\label{prop:structdominance}
+If $d,e\in P_\Gamma(A)$ and $\mathbf C_{L,E}(e)\leq\mathbf C_{L,E}(d)$, then for every budget admitting $d$, the proof $e$ is also admitted and has score at least that of $d$. Moreover $b\leq b'$ implies $\mathsf{FT}_{L,E,b}(A)\leq\mathsf{FT}_{L,E,b'}(A)$.
+\end{proposition}
+\begin{proof}
+The first assertion follows from transitivity of the product order and antitonicity; the second follows by inclusion of the indexing sets for the suprema.
+\end{proof}
+
+Consequently, the attainable resource frontier, rather than a unique shortest proof, is the natural invariant of the specified optimization problem. In a finite collection of candidates one may discard strictly dominated profiles without changing any feasible-truth value. For arbitrary real-valued profiles a minimal profile need not exist; for finite-dimensional natural-number profiles the finite minimal basis discussed in Section~\ref{sec:uf} applies. Unlike the additive costs of the earlier calculus, structural metrics such as genus and description length need not compose additively or monotonically under arbitrary rule applications. Rule-local propagation of credibility therefore remains a separate construction; a compositional structural algebra would require new theorems.
+
+\subsection{Proof crystallization and a limited research programme}
+
+Call a correctness-preserving transformation $d\mapsto e$ a \emph{crystallization step} when it replaces a derivation by a checked derivation of the same statement under the same disclosed assumptions and improves a chosen structural coordinate. It is a Pareto improvement only if no other measured coordinate increases. Examples to investigate include factoring identical subproofs, removing introduction--elimination detours, extracting a common lemma, and replacing repeated cases by certified symmetry transport. A shorter proof may use a stronger background lemma; comparison is meaningful only with the background and its cost held fixed or accounted for. A change of theorem, additional axiom, or unverified explanation is not a certified refactoring.
+
+The initial objective is modest: specify representations, implement one duplication metric and one bounded class of refactorings, prove statement preservation and cost properties, and retain counterexamples where metrics disagree. Later experiments can investigate genus, symmetry discovery and conceptual cost. Machine-generated mathematical libraries motivate such experiments, but library line counts do not measure the size of a theorem's dependency closure, and we make no claims about the redundancy or explanatory structure of any unaudited proof corpus. These questions are distinct from proof search complexity and from the empirical difficulty of teaching or understanding a proof.
+
+\subsection{Boundary with ProofScope}\label{sec:proofscope}
+
+DPT-Lab and the separate ProofScope project \cite{ProofScope2026} share a concern with the gap between derivability and access, but have different objects and deliverables. DPT-Lab develops formal resource algebras, structural measures, transfer policies, budgeted consequence, feasible consistency and theorems about costed derivations. Its initial laboratory uses a deep embedding in Lean. ProofScope takes an already formalized proof as input and seeks an evidence-linked, human-readable reconstruction: elaborated dependencies, proof-state episodes, conceptual moves, reusable strategies and optionally kernel-checked intermediate lemmas. Its conceptual graph is not a canonical logical flow graph.
+
+A future optional interface may pass a versioned proof representation, metric specification, measured values and their provenance between the projects. ProofScope owns the extraction and interpretation pipeline; DPT-Lab owns the definitions, certified structural measurements and resource-policy theorems. A metric or certificate supplied by DPT-Lab is not itself an explanation; a heuristic insight supplied by ProofScope is not a certified structural measurement. Neither repository should depend on the other for its basic operation. No integration or new Lean formalization is asserted in this revision.
+
+
+\section{The Lean Laboratory}\label{sec:lean}
+
+The companion DPT-Lab project uses a deep embedding in Lean 4, rather than pretending that Lean's proof-irrelevant propositions directly store resource measurements. Its initial language is intuitionistic propositional logic with atoms, falsity, conjunction and implication. A derivation is an indexed data type in \texttt{Type}; the context and conclusion are indices, so ill-typed derivations cannot be constructed through its public constructors. This core uses a unit charge for every rule and counts tree nodes.
+
+\begin{center}
+\begin{tabular}{ll}
+\hline
+Module & Scope\\\hline
+\texttt{DPT.Core} & Syntax, typed derivations, node cost, soundness, certificates\\
+\texttt{DPT.Policy} & Bounded integer policies and threshold evidence\\
+\texttt{DPT.Expansion} & Hole replacement and shared-tree expansion\\
+\texttt{DPT.Examples} & Executable examples and regression assertions\\\hline
+\end{tabular}
+\end{center}
+
+\paragraph{Logical soundness.} For any valuation $v:\Nat\to\Prop$, if $v$ satisfies all assumptions of $\Gamma$ and $d$ derives $A$, then $v$ satisfies $A$. The proof is induction on $d$; implication introduction extends the environment and implication elimination applies the induction hypotheses. The resulting theorem is a standard soundness argument for the embedded rules, not a completeness theorem.
+
+\paragraph{Certificate soundness.} A certificate contains a typed derivation $d$ and a claimed upper bound $c$. The checker accepts exactly when $C(d)\leq c\leq B$. Acceptance implies $\Gamma\vdash_B A$ by transitivity, and conversely these two inequalities suffice for acceptance of that certificate. It checks a declared structural measure, not elapsed kernel time; the type indices already enforce logical typing. No untrusted byte parser is supplied in this first version.
+
+\paragraph{Examples.} For $\Gamma=[A\to B,A]$, two hypothesis nodes and one implication elimination have cost three. A claimed cost three is accepted at budget three but rejected at budget two; a claimed cost two is rejected even at budget one hundred. On the scale $\delta_M(n)=\max(M-n,0)$, this proof has score seven for $M=10$. The policy is bounded by $M$ and antitone. At $M>0$ one may divide by $M$ to obtain a normalized real policy, but the prototype uses exact integer comparisons.
+
+\paragraph{Expansion.} Theorems \ref{thm:plug} and \ref{thm:dup} correspond to the proof skeleton module, which does not encode typing or reduction. For $n=10$ its expanded tree has 2047 nodes; the shared definition chain has 11 proof nodes in the stated abstract representation.
+
+\paragraph{Verification status.} The accompanying Lean source includes theorem scripts, concrete assertions and a continuous-integration build configuration. At the time of preparing this draft a Lean compiler was not available in the preparation environment, so the scripts are not represented as kernel-verified. The paper's mathematical arguments and the intended formal statements are supplied independently of that pending build. The repository records the exact validation commands.
+
+\section{Future Work}
+\label{sec:future}
+
+This draft isolates the minimal mechanism. Several extensions are natural:
+\begin{enumerate}[leftmargin=1.2em]
+\item \textbf{Quantitative usage tracking:} integrate semiring-based variable usage (quantitative type theory) with global costs.
+\item \textbf{Normalization cost theorems:} develop precise bounds relating object-cost, usage discipline, and normalization-cost.
+\item \textbf{Model theory and ultrafinitism:} connect feasible truth $\mathsf{FT}_B$ to fuzzy initial segments and ultrafinitist semantics.
+\item \textbf{Dependent and higher structures:} extend from FOL to fragments of MLTT/HoTT under resource constraints (noting the need for groupoid/presheaf semantics in higher settings).
+\item \textbf{Structural feasibility:} begin with explicit proof representations, exact duplication, and certified local refactorings; investigate flow-graph genus and symmetry only after specifying extraction.
+\item \textbf{Tooling:} implement cost-carrying derivations in Lean/Agda/Coq with extraction of $\res$ and automated checking.
+\end{enumerate}
+
+% ============================================================
+\appendix
+
+\section{Rule Sheet (selected)}
+\label{app:rules}
+
+This appendix collects a minimal set of rules for the resource-decorated system.
+We assume standard formation rules for universes and dependent types, and we show the cost annotations.
+
+\subsection*{Structural}
+\[
+\inferrule*[right=Var]
+{ }
+{\judg{\ctx,x:A}{x}{A}{\kappa_{\text{var}}}}
+\qquad
+\inferrule*[right=Conv]
+{\judg{\ctx}{t}{A}{\res} \\ A \equiv A'}
+{\judg{\ctx}{t}{A'}{\res \op \kappa_{\text{conv}}}}
+\]
+
+\subsection*{$\Pi$}
+\[
+\inferrule*[right=$\Pi$-I]
+{\judg{\ctx,x:A}{t}{B}{\res}}
+{\judg{\ctx}{\lam x.t}{\PiT x:A.\,B}{\res \op \kappa_{\Pi I}}}
+\]
+\[
+\inferrule*[right=$\Pi$-E]
+{\judg{\ctx}{f}{\PiT x:A.\,B}{\res_f} \\ \judg{\ctx}{a}{A}{\res_a}}
+{\judg{\ctx}{f\,a}{B[a/x]}{\res_f \op \res_a \op \kappa_{\Pi E}}}
+\]
+
+\subsection*{$\Sigma$}
+\[
+\inferrule*[right=$\Sigma$-I]
+{\judg{\ctx}{a}{A}{\res_a} \\ \judg{\ctx}{b}{B[a/x]}{\res_b}}
+{\judg{\ctx}{\pair{a}{b}}{\SigmaT x:A.\,B}{\res_a\op\res_b\op\kappa_{\Sigma I}}}
+\]
+\[
+\inferrule*[right=$\Sigma$-E]
+{\judg{\ctx}{p}{\SigmaT x:A.\,B}{\res_p}}
+{\judg{\ctx}{\fst(p)}{A}{\res_p\op\kappa_{\fst}}}
+\qquad
+\inferrule*[right=$\Sigma$-E2]
+{\judg{\ctx}{p}{\SigmaT x:A.\,B}{\res_p}}
+{\judg{\ctx}{\snd(p)}{B[\fst(p)/x]}{\res_p\op\kappa_{\snd}}}
+\]
+
+\section{Extended Example: A Feasible Truth Curve}
+\label{app:curve}
+
+Fix $\Res=\Nat$, $\op=+$, and choose an exponential TTP:
+\[
+\TTP(n)=e^{-\alpha n}.
+\]
+Suppose $\varphi_n$ is a family of statements with minimum proof cost $n$ (in the chosen cost model), and $\alpha>0$. This is a conditional illustration, not an exhibited family.
+Then $\mathsf{FT}(\varphi_n)=e^{-\alpha n}$ yields a smooth ``credibility decay'' with proof cost.
+
+If budgets are imposed ($B\in\Nat$) then:
+\[
+\mathsf{FT}_B(\varphi_n)=
+\begin{cases}
+e^{-\alpha n} & n\le B\\
+0 & n>B.
+\end{cases}
+\]
+Thus feasibility gives a hard cutoff, while dissipation gives a soft decay within the feasible region.
+
+% ============================================================
+\begin{thebibliography}{99}
+
+\bibitem{MannucciCherubin2006}
+M.~A.~Mannucci and R.~M.~Cherubin.
+\newblock \emph{Model Theory of Ultrafinitism I: Fuzzy Initial Segments of Arithmetics}.
+\newblock arXiv:cs/0611100, 2006. \url{https://arxiv.org/abs/cs/0611100}.
+
+\bibitem{Girard1987}
+J.-Y.~Girard.
+\newblock Linear logic.
+\newblock \emph{Theoretical Computer Science}, 50(1):1--102, 1987.
+
+\bibitem{Benton1994}
+N.~Benton.
+\newblock A mixed linear and non-linear logic: proofs, terms and models.
+\newblock In \emph{CSL 1994}, Lecture Notes in Computer Science. Springer, 1994.
+
+\bibitem{Hofmann1999}
+M.~Hofmann.
+\newblock Linear types and non-size-increasing polynomial time computation.
+\newblock In \emph{Proceedings of LICS}, 1999.
+\newblock (Expanded journal version appears later.)
+
+\bibitem{Hofmann2003}
+M.~Hofmann.
+\newblock Linear types and non-size-increasing polynomial time computation.
+\newblock \emph{Information and Computation}, 183(1):57--85, 2003.
+
+\bibitem{Atkey2018}
+R.~Atkey.
+\newblock The syntax and semantics of quantitative type theory.
+\newblock In \emph{Proceedings of LICS}, 2018.
+
+\bibitem{Atkey2024}
+R.~Atkey. \emph{Polynomial Time and Dependent Types}. 2024. \url{https://arxiv.org/abs/2307.09145}.
+
+\bibitem{HoffmannJost2022}
+J.~Hoffmann and S.~Jost. \emph{Two decades of automatic amortized resource analysis}. Mathematical Structures in Computer Science, 2022. \url{https://doi.org/10.1017/S0960129521000487}.
+
+\bibitem{Howard1980}
+W.~A.~Howard.
+\newblock The formulae-as-types notion of construction.
+\newblock In J.~P.~Seldin and J.~R.~Hindley (eds.), \emph{To H. B. Curry: Essays on Combinatory Logic, Lambda Calculus and Formalism}. Academic Press, 1980.
+
+\bibitem{Statman1974} R.~Statman. \emph{Structural Complexity of Proofs}. PhD thesis, Stanford University, 1974.
+\bibitem{Buss1991} S.~R.~Buss. The undecidability of $k$-provability. \emph{Annals of Pure and Applied Logic}, 53(1):75--102, 1991. \url{https://doi.org/10.1016/0168-0072(91)90059-U}.
+\bibitem{Girard1989} J.-Y.~Girard. Geometry of Interaction I: Interpretation of System F. \emph{Studies in Logic and the Foundations of Mathematics}, 127:221--260, 1989.
+\bibitem{DanosRegnier1989} V.~Danos and L.~Regnier. The structure of multiplicatives. \emph{Archive for Mathematical Logic}, 28:181--203, 1989. \url{https://doi.org/10.1007/BF01622878}.
+\bibitem{Carbone1997} A.~Carbone. Interpolants, cut elimination and flow graphs for the propositional calculus. \emph{Annals of Pure and Applied Logic}, 83:249--299, 1997.
+\bibitem{CarboneSemmes1997} A.~Carbone and S.~Semmes. Making proofs without Modus Ponens: An introduction to the combinatorics and complexity of cut elimination. \emph{Bulletin of the American Mathematical Society}, 34:131--159, 1997. \url{https://arxiv.org/abs/math/9607204}.
+\bibitem{Carbone1999a} A.~Carbone. Duplication of directed graphs and exponential blow up of proofs. \emph{Annals of Pure and Applied Logic}, 100:1--76, 1999.
+\bibitem{Carbone1999b} A.~Carbone. Turning cycles into spirals. \emph{Annals of Pure and Applied Logic}, 96:57--73, 1999.
+\bibitem{CarboneSemmes1999} A.~Carbone and S.~Semmes. Propositional proofs via combinatorial geometry and the search for symmetry. \emph{Colloquium Logicum -- Annals of the Kurt G\"odel Society}, 3:85--98, 1999.
+\bibitem{Carbone2000} A.~Carbone. Cycling in proofs and feasibility. \emph{Transactions of the American Mathematical Society}, 352:2049--2075, 2000.
+\bibitem{CarboneSemmes2000} A.~Carbone and S.~Semmes. \emph{A Graphic Apology for Symmetry and Implicitness: Combinatorial Complexity of Proofs, Languages, and Geometric Constructions}. Oxford University Press, 2000. \url{https://doi.org/10.1093/oso/9780198507291.001.0001}.
+\bibitem{Carbone2001} A.~Carbone. Asymptotic cyclic expansion and bridge groups of formal proofs. \emph{Journal of Algebra}, 242:109--145, 2001.
+\bibitem{Carbone2002a} A.~Carbone. The cost of a cycle is a square. \emph{Journal of Symbolic Logic}, 67(1):35--60, 2002.
+\bibitem{Carbone2002b} A.~Carbone. Streams and strings in formal proofs. \emph{Theoretical Computer Science}, 288(1):45--83, 2002.
+\bibitem{Carbone2005} A.~Carbone. Pathways of deduction. In L.~Boi (ed.), \emph{Geometries of Nature, Living Systems and Human Cognition}, World Scientific, pp.~383--400, 2005.
+\bibitem{Carbone2009} A.~Carbone. Logical structures and genus of proofs. \emph{Annals of Pure and Applied Logic}, 161(2):139--149, 2009.
+\bibitem{Carbone2010} A.~Carbone. A new mapping between combinatorial proofs and sequent calculus proofs read out from logical flow graphs. \emph{Information and Computation}, 208, 2010. \url{https://doi.org/10.1016/j.ic.2009.01.007}.
+\bibitem{Hughes2006} D.~J.~D.~Hughes. Proofs without syntax. \emph{Annals of Mathematics}, 164(3):1065--1076, 2006. \url{https://doi.org/10.4007/annals.2006.164.1065}.
+\bibitem{Krishnamurthy1985} B.~Krishnamurthy. Short proofs for tricky formulas. \emph{Acta Informatica}, 22(3):253--275, 1985.
+\bibitem{Hetzl2014} S.~Hetzl, A.~Leitsch, G.~Reis and D.~Weller. Algorithmic introduction of quantified cuts. \emph{Theoretical Computer Science}, 549:1--16, 2014. \url{https://arxiv.org/abs/1401.4330}.
+\bibitem{LeitschLettmann2018} A.~Leitsch and M.~Lettmann. The problem of $\Pi_2$-cut-introduction. \emph{Theoretical Computer Science}, 2018. \url{https://doi.org/10.1016/j.tcs.2017.10.023}.
+\bibitem{Lange2017} M.~Lange. \emph{Because Without Cause: Non-Causal Explanations in Science and Mathematics}. Oxford University Press, 2017, especially chapter 7. \url{https://doi.org/10.1093/acprof:oso/9780190269487.001.0001}.
+\bibitem{AranaStafford2023} A.~Arana and W.~Stafford. On the difficulty of discovering mathematical proofs. \emph{Synthese}, 202:38, 2023. \url{https://doi.org/10.1007/s11229-023-04184-5}.
+\bibitem{ProofScope2026} M.~A.~Mannucci. \emph{ProofScope: From Machine-Checked Proofs to Mathematical Understanding}. Research proposal and prototype description, 21 November 2026. Project: \url{https://github.com/Mircus/ProofScope}.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,6 @@
+name = "DPTLab"
+version = "0.2.0"
+defaultTargets = ["DPT"]
+
+[[lean_lib]]
+name = "DPT"
