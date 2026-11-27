@@ -1,5 +1,5 @@
 import DPT.Examples
-import DPT.Spectra.Minimal
+import DPT.Spectra.Basis
 
 /-! Concrete checks for the v0.4 feasibility-spectra layer. -/
 namespace DPT.SpectraExamples
@@ -80,5 +80,31 @@ theorem min_B : IsMinCost Γ₃ B₀ 2 :=
     `m_{A∧B} ≤ m_A + m_B + 1` is slack (1 ≤ 5). -/
 theorem conj_gap : IsMinCost Γ₃ (.conj A₀ B₀) 1 ∧ IsMinCost Γ₃ A₀ 2 ∧ IsMinCost Γ₃ B₀ 2 :=
   ⟨min_conj, min_A, min_B⟩
+
+/-! ## A finite basis, computed
+
+Minimization removes the dominated profile (8,12); the result is the basis of
+the upward closure of the two routes of Example 5.4. -/
+
+example : minimize [pr 2 10, pr 7 3, pr 8 12] = [pr 2 10, pr 7 3] := rfl
+
+def twoRoutes (x : Profile 2) : Prop := pr 2 10 ≤ x ∨ pr 7 3 ≤ x
+
+theorem twoRoutes_basis : IsBasis twoRoutes [pr 2 10, pr 7 3] := by
+  have h : minimize [pr 2 10, pr 7 3, pr 8 12] = [pr 2 10, pr 7 3] := rfl
+  rw [← h]
+  refine isBasis_minimize ⟨fun g hg => ?_, fun s hs => ?_⟩
+  · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hg
+    rcases hg with rfl | rfl | rfl
+    · exact Or.inl (le_refl _)
+    · exact Or.inr (le_refl _)
+    · exact Or.inl (by decide)
+  · rcases hs with h | h
+    · exact ⟨_, List.mem_cons_self, h⟩
+    · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, h⟩
+
+/-- The empty spectrum has the empty basis. -/
+example : IsBasis (fun _ : Profile 2 => False) [] :=
+  isBasis_minimize (G := []) ⟨fun _ h => by simp at h, fun _ h => h.elim⟩
 
 end DPT.SpectraExamples

@@ -23,7 +23,10 @@ def required : List Lean.Name :=
    ``DPT.feasibleV_mp, ``DPT.feasibleV_andI, ``DPT.dominance, ``DPT.attainsV_unit_iff,
    ``DPT.exists_paretoMin_below, ``DPT.attains_iff_min, ``DPT.min_conj_sandwich,
    ``DPT.dickson_one, ``DPT.paretoMin_seq_repeats,
-   ``DPT.Classical.exists_minCost, ``DPT.Classical.finite_basis]
+   ``DPT.exists_generates, ``DPT.isBasis_minimize, ``DPT.exists_basis,
+   ``DPT.antichain_unique, ``DPT.IsBasis.unique, ``DPT.IsBasis.eq_nil_iff, ``DPT.dickson_of,
+   ``DPT.Classical.exists_minCost, ``DPT.Classical.dickson, ``DPT.Classical.finite_basis,
+   ``DPT.Classical.spectrum_basis]
 
 run_cmd audit inScope required
 

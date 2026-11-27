@@ -4,13 +4,13 @@ import DPT.Spectra.Minimal
 
 `Dickson k` is the sequence form of Dickson's lemma for ℕ^k: every infinite
 sequence of profiles contains an index pair `i < j` with `f i ≤ f j` (a
-"good pair"). It is a *hypothesis* here, not an axiom: it is proved below for
-`k = 0` and `k = 1` (constructively), and the general case is open in this
-repository (see docs/FEASIBILITY_SPECTRA.md, "Dickson feasibility study").
+"good pair"). Here it is a definition plus the constructive cases `k = 0, 1`.
+The general case is `DPT.Classical.dickson`, derived from the geometric finite
+basis theorem in `DPT.Spectra.Basis`; that derivation uses one classical
+principle (deciding inhabitation), so it lives in `DPT.Classical`.
 
-The finite-basis consequence is proved from the hypothesis: no sequence of
-Pareto-minimal profiles is injective. The finite-list form is classical and lives
-in `DPT.Classical.Spectra`. -/
+`paretoMin_seq_repeats` shows how Dickson's lemma yields finiteness of the set of
+Pareto-minimal elements; the unconditional form is in `DPT.Classical`. -/
 namespace DPT
 
 open Profile

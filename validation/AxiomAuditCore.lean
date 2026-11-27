@@ -27,14 +27,14 @@ def moduleOf (env : Environment) (n : Name) : Name :=
   | some idx => env.header.moduleNames[idx.toNat]!
   | none => env.mainModule
 
-/-- Code-generator artefacts (`_cstage*`, `_elambda*`) are compiler IR, not
+/-- Code-generator artefacts (`_cstage*`, `_elambda*`, `_spec*`) are compiler IR, not
     kernel-checked declarations; they legitimately mention `lcProof`. They are
     skipped as audit roots only: if a kernel-checked declaration depended on one,
     the offending axiom would still appear in that declaration's own set. -/
 def isCompilerArtefact (n : Name) : Bool :=
   n.components.any fun c =>
     let s := c.toString
-    s.startsWith "_cstage" || s.startsWith "_elambda"
+    s.startsWith "_cstage" || s.startsWith "_elambda" || s.startsWith "_spec"
 
 /-- Audit every constant whose module satisfies `inScope`. Throws on violation;
     `required` lists declarations that must exist (guards against silent renames). -/
