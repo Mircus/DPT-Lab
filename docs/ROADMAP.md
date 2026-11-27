@@ -31,6 +31,10 @@ The paper now defines structural feasibility and a product-order TTP, states a d
 - Prove nonnegativity of duplication and preservation of typing under one explicit local refactoring. Specify whether construction, storage, or checking cost is being measured. Do not assume all metrics improve under normalization.
 - Lift the scalar policy to a finite product of cost coordinates; prove budget monotonicity, resource dominance, and scalar recovery. Leave cognitive costs, proof-graph genus, and symmetry discovery as later experiments.
 
+## v0.4a — feasibility spectra (branch `feasibility-spectra-v04`)
+
+Finite-dimensional ℕ-valued profiles, rule-weighted vector costs, upward-closed regions, dominance, Pareto-minimal profiles, composition inequalities, and the finite basis theorem conditional on Dickson's lemma (proved for k ≤ 1). Statements, proofs and open problems are in [FEASIBILITY_SPECTRA.md](FEASIBILITY_SPECTRA.md). The scalar v0.2 theory is recovered as the one-dimensional unit model.
+
 ## v0.4 — constructive FOL and ultrafinitism
 
 Add first-order signatures, sorted term syntax, quantifiers, disjunction and equality, with eigenvariable constraints and a sound translation into dependent types. Formalize budget-relative consistency for finite theories and investigate minimum contradiction cost. Compare successor and binary encodings of numeral access, and relate induced fuzzy profiles to the closure requirements in the 2006 paper. Distinguish cost of reaching a numeral from cost of proving statements about it.

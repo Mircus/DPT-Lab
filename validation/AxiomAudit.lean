@@ -17,7 +17,13 @@ def required : List Lean.Name :=
    ``DPT.attains_budget_mono, ``DPT.attains_threshold_anti, ``DPT.attains_zero_iff,
    ``DPT.Tree.size_plug, ``DPT.duplicate_size,
    ``DPT.Probe.accept_iff, ``DPT.Probe.feasible_of_derivation,
-   ``DPT.Probe.not_feasible_bot_2, ``DPT.Probe.pn_cost]
+   ``DPT.Probe.not_feasible_bot_2, ``DPT.Probe.pn_cost,
+   -- v0.4 feasibility spectra
+   ``DPT.Derivation.vcost_unit, ``DPT.feasibleV_iff_upClosure, ``DPT.feasibleV_unit_iff,
+   ``DPT.feasibleV_mp, ``DPT.feasibleV_andI, ``DPT.dominance, ``DPT.attainsV_unit_iff,
+   ``DPT.exists_paretoMin_below, ``DPT.attains_iff_min, ``DPT.min_conj_sandwich,
+   ``DPT.dickson_one, ``DPT.paretoMin_seq_repeats,
+   ``DPT.Classical.exists_minCost, ``DPT.Classical.finite_basis]
 
 run_cmd audit inScope required
 

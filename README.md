@@ -37,6 +37,9 @@ The repository pins Lean 4.19.0 (a baseline, not a claim that this is the latest
 | `DPT/Policy.lean` | Antitone integer credibility policies, hard cutoff, threshold evidence |
 | `DPT/Expansion.lean` | Exact replacement size identity and exponential unfolding of shared proof skeletons |
 | `DPT/Examples.lean` | Modus ponens, accepted/rejected certificates, policy and expansion examples |
+| `DPT/Spectra/` | v0.4: ℕ^k profiles, weighted vector costs, feasibility regions, dominance, Pareto minima, Dickson (k ≤ 1); see [docs/FEASIBILITY_SPECTRA.md](docs/FEASIBILITY_SPECTRA.md) |
+| `DPT/Classical/` | v0.4: classical consequences (existence of minima, finite basis from Dickson); the only place `Classical.choice` is permitted |
+| `validation/` | Semantic axiom audit and paper-claim regression probes (`lake build DPTValidation`) |
 | `Paper/` | Revised manuscript and compiled PDF |
 | `docs/` | Theorem map, scope and development roadmap |
 
