@@ -31,6 +31,7 @@
 \theoremstyle{definition}
 \newtheorem{definition}[theorem]{Definition}
 \newtheorem{example}[theorem]{Example}
+\newtheorem{construction}[theorem]{Construction}
 \newtheorem{remark}[theorem]{Remark}
 
 % -------------------- Macros --------------------
@@ -72,7 +73,7 @@ In 2006, the author proposed (informally) a \emph{dissipative proof theory}: a r
 
 This note revisits that proposal through modern Curry--Howard lenses and a resource-bounded type-theoretic infrastructure. We present a lightweight dependent type-theoretic schema with a second judgemental component for structural resource costs, and distinguish those costs from operational measures such as time, space and checking effort. An antitone \emph{Truth Transfer Policy} (TTP) maps costs into credibility values, thereby recovering a formal dissipative semantics. We show how constructive first-order logic (FOL) embeds into the dependent fragment ($\Pi/\Sigma/\Id$), yielding a canonical way to associate costs and credibility to FOL proofs, and we explain how cut/application hides cost that normalization exposes.
 
-The resulting framework separates (i) a compositional \emph{cost calculus for proofs} from (ii) a tunable \emph{dissipation law} (the TTP). This yields a principled semantics for \emph{feasible truth}, supports proof-carrying cost certificates, and provides a direct bridge between ultrafinitistic motivations and contemporary quantitative/graded type theories.
+The resulting framework separates (i) a compositional \emph{cost calculus for proofs} from (ii) a tunable \emph{dissipation law} (the TTP). This yields a principled evidence-based valuation, \emph{feasible truth} (not yet a compositional semantics), supports proof-carrying cost certificates, and provides a direct bridge between ultrafinitistic motivations and contemporary quantitative/graded type theories.
 The revised version separates tree-size certificates from operational cost, proves an exact substitution accounting identity for proof skeletons, and introduces budget-indexed consequence and threshold evidence. A companion Lean 4 starter formalizes an intuitionistic propositional fragment and executable certificate checks. Full dependent substitution, operational cost adequacy and the model theory of feasible arithmetic remain research objectives. This revision adds a structural notion of feasibility, informed by the geometry of proofs, distinguishing size from redundancy, inferential detours, symmetry, and generative description. It gives a product-order extension of Truth Transfer Policies and states a limited programme for certified proof refactoring.
 \end{abstract}
 
@@ -166,9 +167,17 @@ $\res_1\op \res_2 \leqR \res_1'\op \res_2'$.
 \end{enumerate}
 \end{definition}
 
-\begin{remark}[Budgets and feasibility]
-A budget is an element $B\in \Res$. A proof term $t$ is \emph{feasible under $B$} if $\Cost(t)\leqR B$.
-\end{remark}
+\begin{definition}[Derivation, term and proposition costs]\label{def:costlevels}
+Fix a resource algebra and rule overheads, and write $\mathcal D_\ctx(t,A)$ for the set of finite derivations of $\ctx\vdash t:A$ and $\mathcal D_\ctx(A)=\bigcup_t\mathcal D_\ctx(t,A)$. Three levels must be kept apart.
+\begin{enumerate}[leftmargin=1.5em]
+\item The \emph{derivation cost} $C(d)\in\Res$ of a derivation $d$ is defined by structural recursion (Section~\ref{sec:rbdtt}); it always exists.
+\item The \emph{attainable cost sets} are $\mathcal C_\ctx(t,A)=\{C(d):d\in\mathcal D_\ctx(t,A)\}$ and $\mathcal C_\ctx(A)=\{C(d):d\in\mathcal D_\ctx(A)\}$.
+\item The \emph{minimum term cost} $\Cost_\ctx(t:A)$ and the \emph{minimum proposition cost} $m_\ctx(A)$ are the least elements of $\mathcal C_\ctx(t,A)$ and $\mathcal C_\ctx(A)$, respectively, when such least elements exist.
+\end{enumerate}
+For a non-derivable object the attainable set is empty; we then set the minimum cost to $\infty$, a top element adjoined to $\Res$ with $\res\op\infty=\infty$, so that no budget $B\in\Res$ admits it. For $\Res=\Nat$ every nonempty attainable set has a least element, so minimum costs exist for all derivable objects (though they need not be computable). For a multidimensional preorder such as $\Nat^k$ with the componentwise order, a nonempty attainable set may have several incomparable minimal elements and no least one; minimum cost is then undefined and one works with $\mathcal C_\ctx(A)$ or its upward closure (Section~\ref{sec:uf}).
+
+A budget is an element $B\in\Res$. A derivation $d$ is \emph{within budget} $B$ if $C(d)\leqR B$; a term or proposition is \emph{feasible under} $B$ if some derivation of it is within $B$, i.e.\ if $B$ lies in the upward closure of its attainable set. Because a charged rule such as conversion (Appendix~\ref{app:rules}) may be applied repeatedly, one term can have derivations of unboundedly large cost; ``the cost of a term'' is therefore meaningful only as a minimum or relative to a specified derivation. In Sections~\ref{sec:cut} and~\ref{sec:examples}, $\Cost(\cdot)$ applied to a displayed term abbreviates the cost of the displayed derivation of that term.
+\end{definition}
 
 \subsection{Examples}
 \begin{example}[Single-criterion costs]
@@ -270,7 +279,7 @@ Weakening by unused assumptions preserves structural cost if no extra weakening 
 
 The original dissipative idea was: a derivation may lose convincingness along steps. We now make this precise by separating:
 \begin{enumerate}[leftmargin=1.2em]
-\item a resource cost $\Cost(t)\in \Res$ extracted compositionally from the typing derivation;
+\item a resource cost $C(d)\in \Res$ extracted compositionally from a typing derivation $d$ (Definition~\ref{def:costlevels});
 \item a policy mapping costs to credibility.
 \end{enumerate}
 
@@ -304,14 +313,14 @@ Let $P_r:[0,1]^k\to[0,1]$ be monotone in each argument and satisfy $P_r(x_1,\ldo
 When each leaf has score $q^{\kappa_r}$, induction proves that the root score is exactly $q^{C(d)}$, for additive scalar costs. Thus the original local transfer and the new global cost policy agree in this special case. If initial evidence has heterogeneous credibility, write a leaf score as $a_lq^{\kappa_l}$; the resulting score is $q^{C(d)}\prod_l a_l$. The extra product is not determined by structural cost alone. Correlated or shared evidence requires additional modelling: multiplication is a policy, not a claim of statistical independence or a posterior probability.
 
 \subsection{Credibility of proofs}
-Given a typed term $\judg{\ctx}{t}{A}{\res}$, define its credibility as:
+Credibility is attached to a derivation, not to a bare term. Given a derivation $d$ of $\judg{\ctx}{t}{A}{\res}$, so that $\res=C(d)$, define its credibility as:
 \[
 \Cred(d) \;:=\; \TTP(C(d)).
 \]
 We can also define \emph{budget feasibility} (hard cutoff) and \emph{soft dissipation} simultaneously:
 \[
-t \text{ is feasible under } B \iff \res\leqR B,\qquad
-\Cred_B(d) := \mathbf{1}_{\res\leqR B}\cdot \TTP(\res).
+d \text{ is within budget } B \iff C(d)\leqR B,\qquad
+\Cred_B(d) := \mathbf{1}_{C(d)\leqR B}\cdot \TTP(C(d)).
 \]
 
 \subsection{Feasible truth}
@@ -320,6 +329,8 @@ For a proposition/type $A$ in context $\ctx$, define:
 \mathsf{FT}_B(A) \;:=\; \sup\{\Cred_B(d) \mid d\text{ derives }\ctx\vdash t:A\text{ for some }t\}.
 \]
 Thus $\mathsf{FT}_B(A)\in [0,1]$ measures the supremal credibility of feasible evidence, with $\sup\varnothing=0$. We suppress the context and cost model from the notation. A zero score is not a proof of falsity, and a supremum need not be attained.
+
+$\mathsf{FT}_B$ is an \emph{evidence-based valuation}: it assigns to each proposition a number computed from the derivations of that proposition. It is not (yet) a compositional fuzzy semantics. No clause in this paper determines $\mathsf{FT}_B(A\wedge C)$ or $\mathsf{FT}_B(A\to C)$ from the values of the components; the available results are monotonicity in $B$ and one-sided composition bounds such as Theorem~\ref{thm:budget}(3).
 
 \begin{remark}
 Other choices are possible: $\inf$ for robust truth, averaging for probabilistic evidence, or Pareto frontiers for multi-criteria resources.
@@ -361,14 +372,17 @@ A constructive natural deduction proof $\pi$ of $\varphi$ is mapped to a term $t
 The displayed translation is for a constructive fragment. Add sum types and their eliminator for disjunction, an empty type for falsity, and identity elimination for equality. Existential elimination requires the usual eigenvariable condition. In a proof-irrelevant Lean encoding, existential evidence in \texttt{Prop} is not generally extractable as data; a dependent pair in \texttt{Type} is the appropriate witness-producing encoding. Classical derivations require an explicit classical principle or a specified negative translation, with its costs charged. The Lean prototype below formalizes only $\wedge,\to,\bot$ and atoms.
 
 \subsection{Cost extraction theorem}
-\begin{theorem}[Costed constructive translation (schematic)]
+\begin{construction}[Costed constructive translation (schematic)]\label{con:translation}
 Fix a resource algebra and rule overheads $\kappa_{\text{rule}}$.
-Given any constructive natural deduction proof in the displayed fragment $\pi$ of $\varphi$, its Curry--Howard translation $t_\pi$ is typable in the resource-decorated DTT:
+Given a constructive natural deduction proof $\pi$ of $\varphi$ in the displayed fragment, define its Curry--Howard translation $t_\pi$ and a cost $\res_\pi$ by simultaneous recursion on $\pi$, sending each inference rule to the corresponding term former and adding that former's overhead. The intended judgement is
 \[
-\judg{\ctx_\pi}{t_\pi}{\mathcal{T}(\varphi)}{\res_\pi}
+\judg{\ctx_\pi}{t_\pi}{\mathcal{T}(\varphi)}{\res_\pi}.
 \]
-where $\res_\pi$ is computed compositionally from the structure of $\pi$.
-\end{theorem}
+\end{construction}
+
+\begin{remark}[Status]
+That $\res_\pi$ is computed compositionally holds by definition. The substantive claim, that $t_\pi$ is typable in the resource-decorated DTT with exactly the cost $\res_\pi$, is the standard Curry--Howard typing argument. It requires a fixed rule set, a substitution lemma for the decorated system, and the eigenvariable conditions. It is \emph{not proved} in this draft and should be read as a conjecture for the full $\Pi/\Sigma/\Id$ fragment. Only the propositional $\wedge,\to,\bot$ fragment is formalized (Section~\ref{sec:lean}). There, intrinsically typed derivations play the role of $t_\pi$, so typability is by construction.
+\end{remark}
 
 \begin{remark}[Interpretation]
 The selected cost model may represent: (i) size of proof term, (ii) number of inference steps, (iii) proof-checking time in a kernel, (iv) interactive steps in a proof assistant, or (v) a vector aggregating several of these.
@@ -509,7 +523,7 @@ One can view $\TTP$ as a ``forgetful'' map from a rich resource world to a simpl
 Linear logic isolates duplication and disposal of assumptions (via modalities). Since duplication drives blow-ups in normalization cost, linear/affine disciplines provide one route to certifiable bounds. Mixed linear/non-linear systems show how ordinary intuitionistic reasoning can be recovered while controlling resource behavior.
 
 \subsection{Feasible truth as a semantics}
-The map $A\mapsto \mathsf{FT}_B(A)$ yields a semantics of propositions indexed by budgets $B$. It is not Boolean and not necessarily Heyting: it is a quantitative semantics reflecting evidence availability. This matches the informal ultrafinitist stance while remaining compatible with classical meta-reasoning about the system.
+The map $A\mapsto \mathsf{FT}_B(A)$ yields a budget-indexed \emph{evidence-based valuation} of propositions. It is not Boolean and not necessarily Heyting. It is also not a compositional fuzzy semantics: the value of a compound formula is not given as a function of the values of its parts, and whether any such clauses hold, even as inequalities, under a stated cost model is an open question. This matches the informal ultrafinitist stance while remaining compatible with classical meta-reasoning about the system.
 
 % ============================================================
 \section{Implementation Notes and Applications}
@@ -531,7 +545,7 @@ such that a small kernel checks both typing and that the claimed cost upper-boun
 Different institutions may choose different $\TTP$:
 \begin{itemize}[leftmargin=1.2em]
 \item \textbf{Hard feasibility:} $\TTP(\res)=1$ if $\res\leqR B$ else $0$.
-\item \textbf{Exponential decay:} $\TTP(\res)=e^{-\alpha \cdot \|\res\|}\quad(\alpha\geq 0)$.
+\item \textbf{Exponential decay:} $\TTP(\res)=e^{-\alpha\,\sigma(\res)}$ with $\alpha\geq 0$, where the scalarization $\sigma:\Res\to[0,\infty)$ is required to be \emph{monotone for the chosen resource ordering}: $\res\leqR\res'$ implies $\sigma(\res)\leq\sigma(\res')$. For instance, take $\sigma(r)=\sum_i w_ir_i$ with $w_i\geq0$ on $\Nat^k$ with the componentwise order. A norm is not automatically monotone for an arbitrary preorder, and without monotonicity the resulting map need not be antitone, so it need not be a TTP.
 \item \textbf{Piecewise policies:} strong trust under a threshold, slow decay after, sharp cutoff at an upper bound.
 \end{itemize}
 This captures the original ``dissipative'' intuition without baking psychology into the proof calculus.
@@ -556,6 +570,7 @@ The relation $\vdash_B$ has the following properties:
 \begin{proof}
 The first assertion is transitivity of the resource preorder; the second follows by erasure. For the third, choose the witnessing derivations and compose them by application, applying monotonicity of $\oplus$. The fourth takes the structural cost of the given derivation as a budget.
 \end{proof}
+Items (1)--(3) are formalized for $\Res=\Nat$ with unit rule charges in the propositional fragment. Item (4) is checked in the same setting by a verification script (Section~\ref{sec:lean}, Table~\ref{tab:scope}). The general resource-algebra statement is not formalized.
 
 Fixed-budget consequence need not satisfy unrestricted cut. For a simple weighted path calculus, take only the edges $a\to b$ and $b\to c$, each costing one, and composition by concatenation. At budget one, $a$ reaches $b$ and $b$ reaches $c$ but $a$ does not reach $c$. This counterexample concerns a path calculus; Theorem~\ref{thm:budget} states the corresponding valid resource-graded composition law for natural deduction.
 
@@ -564,7 +579,7 @@ For scalar natural-number cost define
 \[
  m_\Gamma(A)=\min\{C(d): d\text{ derives }A\},
 \]
-with $m_\Gamma(A)=\infty$ if no proof exists. A nonempty set of natural numbers has a minimum, without implying it can be found effectively. Consequently, for an antitone policy,
+with $m_\Gamma(A)=\infty$ if no proof exists (Definition~\ref{def:costlevels}). A nonempty set of natural numbers has a minimum, without implying it can be found effectively. Consequently, for an antitone policy,
 \[
  \mathsf{FT}_B(A)=
  \begin{cases}\delta(m_\Gamma(A))&m_\Gamma(A)\leq B,\\0&\text{otherwise}.\end{cases}
@@ -655,7 +670,7 @@ where $R$ is a product of ordered nonnegative cost domains (and includes only th
  \sup\{\delta_{L,E}(\mathbf C_{L,E}(d)):
  d\in P_\Gamma(A),\ \mathbf C_{L,E}(d)\leq b\},
 \]
-again with empty supremum zero. The vector order is componentwise. A weighted exponential is an optional scalarization, not part of the definition. The score values accessibility of evidence under a policy; it is neither a probability of validity nor a measure of truth in a model. The epistemic agent may be a machine, a human mathematician, or a collaborative system.
+again with empty supremum zero. The vector order is componentwise. A weighted exponential is an optional scalarization, not part of the definition; any scalarization used must be monotone for the product order, as in Section~\ref{sec:impl}. The score values accessibility of evidence under a policy; it is neither a probability of validity nor a measure of truth in a model. The epistemic agent may be a machine, a human mathematician, or a collaborative system.
 
 \begin{proposition}[Dominance and feasible evidence]\label{prop:structdominance}
 If $d,e\in P_\Gamma(A)$ and $\mathbf C_{L,E}(e)\leq\mathbf C_{L,E}(d)$, then for every budget admitting $d$, the proof $e$ is also admitted and has score at least that of $d$. Moreover $b\leq b'$ implies $\mathsf{FT}_{L,E,b}(A)\leq\mathsf{FT}_{L,E,b'}(A)$.
@@ -698,11 +713,31 @@ Module & Scope\\\hline
 
 \paragraph{Certificate soundness.} A certificate contains a typed derivation $d$ and a claimed upper bound $c$. The checker accepts exactly when $C(d)\leq c\leq B$. Acceptance implies $\Gamma\vdash_B A$ by transitivity, and conversely these two inequalities suffice for acceptance of that certificate. It checks a declared structural measure, not elapsed kernel time; the type indices already enforce logical typing. No untrusted byte parser is supplied in this first version.
 
-\paragraph{Examples.} For $\Gamma=[A\to B,A]$, two hypothesis nodes and one implication elimination have cost three. A claimed cost three is accepted at budget three but rejected at budget two; a claimed cost two is rejected even at budget one hundred. On the scale $\delta_M(n)=\max(M-n,0)$, this proof has score seven for $M=10$. The policy is bounded by $M$ and antitone. At $M>0$ one may divide by $M$ to obtain a normalized real policy, but the prototype uses exact integer comparisons.
+\paragraph{Examples.} For $\Gamma=[A\to B,A]$, two hypothesis nodes and one implication elimination have cost three. A claimed cost three is accepted at budget three but rejected at budget two; a claimed cost two is rejected even at budget one hundred. On the scale $\delta_M(n)=\max(M-n,0)$, this proof has score seven for $M=10$. The policy is bounded by $M$ and antitone.
 
-\paragraph{Expansion.} Theorems \ref{thm:plug} and \ref{thm:dup} correspond to the proof skeleton module, which does not encode typing or reduction. For $n=10$ its expanded tree has 2047 nodes; the shared definition chain has 11 proof nodes in the stated abstract representation.
+\paragraph{Integer scores as rational credibility.} A Lean policy consists of a cap $M\in\Nat$ and an antitone score $s:\Nat\to\Nat$ with $s(n)\leq M$. For $M>0$ it represents the rational policy $\hat\delta(n)=s(n)/M\in[0,1]\cap\mathbb Q$. Antitonicity transfers exactly. A threshold $k\in\Nat$ corresponds to the rational threshold $k/M$, since $k\leq s(n)\iff k/M\leq\hat\delta(n)$. Hence threshold evidence $E_{B,k}$ is decided by exact integer comparison, without floating point. Two policies with caps $M$ and $M'$ are compared by cross-multiplication, $s(n)M'$ versus $s'(n)M$. Normalization $\hat\delta(0)=1$ corresponds to $s(0)=M$; the Lean structure does not enforce it ($\delta_M$ satisfies it, and the hard policy has $M=1$). A zero cap is degenerate: boundedness forces $s\equiv0$, division is undefined, and the policy is read as the constant valuation $\hat\delta\equiv0$, not as a normalized policy. For it, $E_{B,0}$ coincides with feasibility, and no positive threshold is ever attained. Every rational policy with values in $[0,1]$ that takes only finitely many distinct values arises in this way, with $M$ a common denominator. Policies such as $q^n$ with irrational values, or rational values without a common denominator, are not represented.
 
-\paragraph{Verification status.} The accompanying Lean source includes theorem scripts, concrete assertions and a continuous-integration build configuration. At the time of preparing this draft a Lean compiler was not available in the preparation environment, so the scripts are not represented as kernel-verified. The paper's mathematical arguments and the intended formal statements are supplied independently of that pending build. The repository records the exact validation commands.
+\paragraph{Expansion.} Theorems \ref{thm:plug} and \ref{thm:dup} correspond to the proof skeleton module, which does not encode typing or reduction. For $n=10$ its expanded tree has 2047 nodes. The shared definition chain has 11 proof nodes in the stated abstract representation; this count is not formalized, since no DAG representation is implemented. A separate verification script checks the tree count for the actual derivations $p_n$: $C(p_n)+1=2^{n+1}$.
+
+\paragraph{Verification status.} The Lean library builds with the pinned Lean~4.19.0 toolchain from a clean tree, with warnings treated as errors and no Mathlib dependency. It contains no \texttt{sorry}, \texttt{admit}, \texttt{native\_decide} or user-declared axiom. A semantic audit inspects the axioms on which every kernel-checked declaration actually depends. The only axioms used are Lean's standard \texttt{propext} and \texttt{Quot.sound}; in particular no result uses \texttt{Classical.choice}. The executable examples produce the values stated above. A separate set of verification scripts, outside the library, checks four claims of this paper that the library does not state directly: the certificate characterization, Theorem~\ref{thm:budget}(4), the contradiction-cost example of Section~\ref{sec:uf}, and the derivation-level exponential count. The repository's \texttt{docs/VALIDATION.md} records the commands, the audit policy and the remaining gaps. Kernel acceptance establishes the formal statements in Table~\ref{tab:scope}, with exactly the scope stated there, and nothing further.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{p{0.27\textwidth}p{0.66\textwidth}}
+\hline
+Lean declaration & Formalized statement and scope\\\hline
+\texttt{Derivation.sound} & Soundness of the seven rules (hypothesis, $\to$I/E, $\wedge$I/E$_{1,2}$, $\bot$E) for valuations $\Nat\to\Prop$ of atoms. Propositional fragment only; not completeness; no Kripke semantics.\\
+\texttt{feasible\_mono} & Theorem~\ref{thm:budget}(1) for $\Res=\Nat$ with unit rule charges.\\
+\texttt{feasible\_sound} & Theorem~\ref{thm:budget}(2), in the stronger semantic form: a feasible formula holds in every valuation satisfying $\Gamma$.\\
+\texttt{feasible\_mp} & Theorem~\ref{thm:budget}(3) with $\kappa_{\Pi E}=1$ and scalar $\Nat$ budgets.\\
+\texttt{Certificate.accept\_sound}, \texttt{accept\_complete} & Acceptance at $B$ iff $C(d)\leq c\leq B$, for intrinsically typed certificates. ``Complete'' is relative to the given certificate, not to all proofs; no untrusted syntax is parsed.\\
+\texttt{linearPolicy}, \texttt{hardPolicy} & The policies $\max(M-n,0)$ and $\mathbf 1_{n\leq B}$ as $\Nat$-valued capped scores.\\
+\texttt{attains\_budget\_mono}, \texttt{attains\_threshold\_anti}, \texttt{attains\_zero\_iff} & Monotonicity of $E_{B,k}$ in $B$, antitonicity in $k$, and $E_{B,0}\iff$ feasibility, for $\Nat$-valued scores and scalar costs.\\
+\texttt{Tree.size\_plug} & Theorem~\ref{thm:plug} for binder-free unit-node skeletons; no typing, binders or reduction.\\
+\texttt{duplicate\_size} & Proposition~\ref{thm:dup} for the untyped skeleton tree; the shared-DAG comparison is not formalized.\\\hline
+\end{tabular}
+\caption{Formalized results and their exact scope. Everything else in this paper is unformalized. This includes general resource algebras, vector costs, real-valued TTPs, $\mathsf{FT}_B$, minimum costs, rule-local propagation, frontiers, structural feasibility, and the $\Pi/\Sigma/\Id$ translation.}\label{tab:scope}
+\end{table}
 
 \section{Future Work}
 \label{sec:future}
