@@ -31,9 +31,26 @@ The paper now defines structural feasibility and a product-order TTP, states a d
 - Prove nonnegativity of duplication and preservation of typing under one explicit local refactoring. Specify whether construction, storage, or checking cost is being measured. Do not assume all metrics improve under normalization.
 - Lift the scalar policy to a finite product of cost coordinates; prove budget monotonicity, resource dominance, and scalar recovery. Leave cognitive costs, proof-graph genus, and symmetry discovery as later experiments.
 
-## v0.4a — feasibility spectra (branch `feasibility-spectra-v04`)
+## v0.4a — feasibility spectra (completed)
 
-Finite-dimensional ℕ-valued profiles, rule-weighted vector costs, upward-closed regions, dominance, Pareto-minimal profiles, composition inequalities, and the finite basis theorem conditional on Dickson's lemma (proved for k ≤ 1). Statements, proofs and open problems are in [FEASIBILITY_SPECTRA.md](FEASIBILITY_SPECTRA.md). The scalar v0.2 theory is recovered as the one-dimensional unit model.
+Paper v0.4, section "Feasibility Spectra and their Finite Antichain Representation"; research note [FEASIBILITY_SPECTRA.md](FEASIBILITY_SPECTRA.md). The scalar v0.2 theory is recovered as the one-dimensional unit model.
+
+| Mathematical claim | Lean declaration | Logic |
+|---|---|---|
+| ℕ^k is a resource algebra (componentwise order) | `DPT.Profile.*` (`le_trans`, `add_le_add`, `zero_le`, …) | constructive |
+| Rule-weighted vector cost; scalar recovery | `DPT.Derivation.vcost`, `vcost_unit`, `feasibleV_unit_iff`, `attainsV_unit_iff` | constructive |
+| Region = upward closure of attainable set | `DPT.feasibleV_iff_upClosure`, `feasibleV_upward` | constructive |
+| Dominance; monotone scalarizations | `DPT.dominance`, `attainsV_of_dominating`, `VPolicy.ofScalar` | constructive |
+| Composition inclusions (→E, ∧I, ∧E) | `DPT.attainable_mp`, `attainable_andI`, `feasibleV_andL/R`, … | constructive |
+| Scalar bounds; threshold form of FT_B = δ(m) | `DPT.min_mp`, `min_conj_sandwich`, `attains_iff_min` | constructive |
+| Pareto minima exist below attainable profiles | `DPT.exists_paretoMin_below` (decidability hyp.), `Classical.exists_paretoMin_attainable` | hyp. / classical |
+| Finite generation (geometric proof) | `DPT.exists_generates` | `ExistsDecidable` hyp. |
+| Finite antichain basis, uniqueness, empty and k = 0 cases | `DPT.exists_basis`, `isBasis_minimize`, `antichain_unique`, `IsBasis.unique`, `IsBasis.eq_nil_iff`, `IsBasis.dim_zero` | hyp. / constructive |
+| Dickson's lemma, every k | `DPT.dickson_of`, `DPT.Classical.dickson`; constructive `dickson_one` | hyp. / classical |
+| Finite basis of every feasibility spectrum | `DPT.Classical.spectrum_basis`, `paretoMin_andI_dominates`, `paretoMin_mp_dominates` | classical |
+| Minimum scalar cost exists | `DPT.Classical.exists_minCost` | classical |
+
+Open (not formalized): decidability of bounded feasibility, constructive Dickson for k ≥ 2, the normalization gap, and frontiers under composition. See FEASIBILITY_SPECTRA.md §7.
 
 ## v0.4 — constructive FOL and ultrafinitism
 

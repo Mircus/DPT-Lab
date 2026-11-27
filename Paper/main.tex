@@ -12,6 +12,7 @@
 \usepackage{stmaryrd}
 \usepackage{mathpartir}
 \usepackage{enumitem}
+\usepackage{array}
 \usepackage[hidelinks]{hyperref}
 \usepackage{xcolor}
 
@@ -20,7 +21,7 @@
 \large Costs, Credibility, Structural Feasibility, and the Geometry of Proofs}
 \author{Mirco A. Mannucci\\
 \small HoloMathics LLC}
-\date{Research draft v0.3 --- November 2026}
+\date{Research draft v0.4 --- November 2026}
 
 % -------------------- Theorems --------------------
 \newtheorem{theorem}{Theorem}[section]
@@ -73,7 +74,7 @@ In 2006, the author proposed (informally) a \emph{dissipative proof theory}: a r
 This note revisits that proposal through modern Curry--Howard lenses and a resource-bounded type-theoretic infrastructure. We present a lightweight dependent type-theoretic schema with a second judgemental component for structural resource costs, and distinguish those costs from operational measures such as time, space and checking effort. An antitone \emph{Truth Transfer Policy} (TTP) maps costs into credibility values, thereby recovering a formal dissipative semantics. We show how constructive first-order logic (FOL) embeds into the dependent fragment ($\Pi/\Sigma/\Id$), yielding a canonical way to associate costs and credibility to FOL proofs, and we explain how cut/application hides cost that normalization exposes.
 
 The resulting framework separates (i) a compositional \emph{cost calculus for proofs} from (ii) a tunable \emph{dissipation law} (the TTP). This yields a principled evidence-based valuation, \emph{feasible truth} (not yet a compositional semantics), supports proof-carrying cost certificates, and provides a direct bridge between ultrafinitistic motivations and contemporary quantitative/graded type theories.
-The revised version separates tree-size certificates from operational cost, proves an exact substitution accounting identity for proof skeletons, and introduces budget-indexed consequence and threshold evidence. A companion Lean 4 starter formalizes an intuitionistic propositional fragment and executable certificate checks. Full dependent substitution, operational cost adequacy and the model theory of feasible arithmetic remain research objectives. This revision adds a structural notion of feasibility, informed by the geometry of proofs, distinguishing size from redundancy, inferential detours, symmetry, and generative description. It gives a product-order extension of Truth Transfer Policies and states a limited programme for certified proof refactoring.
+The revised version separates tree-size certificates from operational cost, proves an exact substitution accounting identity for proof skeletons, and introduces budget-indexed consequence and threshold evidence. A companion Lean 4 starter formalizes an intuitionistic propositional fragment and executable certificate checks. Full dependent substitution, operational cost adequacy and the model theory of feasible arithmetic remain research objectives. This revision adds a structural notion of feasibility, informed by the geometry of proofs, distinguishing size from redundancy, inferential detours, symmetry, and generative description. It gives a product-order extension of Truth Transfer Policies and states a limited programme for certified proof refactoring. Finally, it proves, and formalizes in Lean, that every feasibility spectrum with natural-valued resource vectors is the upward closure of a unique finite antichain of Pareto-minimal profiles, using a geometric proof of Dickson's lemma.
 \end{abstract}
 
 \textbf{Keywords:} Curry--Howard, resource-bounded type theory, dissipative proof theory, feasible truth, quantitative type theory, graded semantics, cut elimination, logical flow graphs, structural complexity, symmetry.
@@ -119,7 +120,7 @@ Section~\ref{sec:fol} gives an explicit FOL translation and cost extraction theo
 Section~\ref{sec:cut} explains cut/normalization as cost exposure.
 Section~\ref{sec:examples} gives worked examples.
 Sections~\ref{sec:semantics}--\ref{sec:impl} discuss semantics and implementation. Sections~\ref{sec:budget}--\ref{sec:lean} develop budgeted consequence, ultrafinitistic connections and the Lean laboratory.
-Section~\ref{sec:morphology} introduces structural feasibility and situates it in the geometry of proofs; it also distinguishes the companion laboratory from ProofScope. Appendices provide a denser rule sheet and extended examples.
+Section~\ref{sec:spectra} proves the finite antichain representation of feasibility spectra. Section~\ref{sec:morphology} introduces structural feasibility and situates it in the geometry of proofs; it also distinguishes the companion laboratory from ProofScope. Appendices provide a denser rule sheet and extended examples.
 
 % ============================================================
 \section{Preliminaries: Curry--Howard and FOL as Types}
@@ -604,7 +605,105 @@ For a theory $T$, define its first contradiction cost $m_T(\bot)$ as above. Call
 A nonincreasing arithmetic membership function can be induced from an explicitly specified access problem. For instance, take $c(n)=n$ as the cost of reaching numeral $n$ by $n$ successor steps, and set $G_B(n)=\mathbf1_{n\leq B}q^n$, $0<q<1$. It has $G_B(0)=1$, is nonincreasing, and is zero beyond $B$. This is an example of a fuzzy initial-segment profile, not a full arithmetic model or an interpretation of all logical connectives. Binary representations and alternative proof routes change the access cost; a substantive ultrafinitistic semantics must justify the chosen presentation and closure properties.
 
 \subsection{A resource frontier rather than one universal score}
-For cost vectors, retain the set of attainable costs $\mathcal C_\Gamma(A)$ and its upward closure $\mathcal U_\Gamma(A)=\{b:\exists c\in\mathcal C_\Gamma(A),c\leqR b\}$. In $\Nat^k$, Dickson's lemma guarantees that this upward-closed set has a finite set of minimal generators, though finding them can be undecidable in a general proof system. For example two certified routes with costs $(2,10)$ and $(7,3)$ are incomparable: a budget $(5,5)$ admits neither, while $(8,5)$ admits the latter. A scalar score is a policy-dependent view of that frontier, not the frontier itself.
+For cost vectors, retain the set of attainable costs $\mathcal C_\Gamma(A)$ and its upward closure $\mathcal U_\Gamma(A)=\{b:\exists c\in\mathcal C_\Gamma(A),c\leqR b\}$. In $\Nat^k$, Dickson's lemma guarantees that this upward-closed set has a finite set of minimal generators (Section~\ref{sec:spectra}), though finding them can be undecidable in a general proof system. For example two certified routes with costs $(2,10)$ and $(7,3)$ are incomparable: a budget $(5,5)$ admits neither, while $(8,5)$ admits the latter. A scalar score is a policy-dependent view of that frontier, not the frontier itself.
+
+\section{Feasibility Spectra and their Finite Antichain Representation}\label{sec:spectra}
+
+This section makes the frontier of Section~\ref{sec:uf} precise for natural-valued resource vectors and proves that it is always described by a finite antichain. Every lemma, theorem, corollary and displayed inequality in this section is formalized (Table~\ref{tab:spectra}).
+
+\subsection{Profiles, cost models and spectra}
+
+A \emph{profile} is an element of $\Nat^k$, ordered componentwise: $b\leq b'$ iff $b_i\leq b'_i$ for every $i$. With pointwise addition, $(\Nat^k,+,0,\leq)$ is a resource algebra in which $0$ is least. A \emph{cost model} assigns a profile $w(r)\in\Nat^k$ to each inference rule $r$, and the cost of a derivation is $C_w(d)=w(r(d))+\sum_e C_w(e)$, the sum ranging over the immediate subderivations $e$ of $d$. For a sequent $\Gamma\vdash A$ define the \emph{attainable set} and the \emph{feasibility region}
+\[
+ \mathcal A_w(\Gamma,A)=\{C_w(d): d \text{ derives } \Gamma\vdash A\},\qquad
+ \mathcal R_w(\Gamma,A)=\{b\in\Nat^k:\exists c\in\mathcal A_w(\Gamma,A),\ c\leq b\}.
+\]
+We call the pair the \emph{feasibility spectrum} of $\Gamma\vdash A$ under $w$. The region is upward closed, and it is the upward closure ${\uparrow}\mathcal A_w(\Gamma,A)$ of the attainable set. The scalar theory is the case $k=1$ with every weight equal to $1$. Then $C_w(d)=C(d)$, the region is $\{b: b\geq m_\Gamma(A)\}$ or empty, and threshold evidence satisfies $E_{B,t}(A)\iff m_\Gamma(A)\leq B\wedge t\leq\delta(m_\Gamma(A))$, which is the threshold form of the identity in Section~\ref{sec:budget}.
+
+For $S\subseteq\Nat^k$, an element $m\in S$ is \emph{Pareto-minimal} if no element of $S$ lies strictly below it. Write $\operatorname{Min}(S)$ for the set of Pareto-minimal elements. A \emph{basis} of $S$ is a finite set $M$ with $M=\operatorname{Min}(S)$ and ${\uparrow}M={\uparrow}S$.
+
+\subsection{The finite basis theorem}
+
+\begin{lemma}[Finite generation]\label{lem:fingen}
+For every $S\subseteq\Nat^k$ there is a finite $G\subseteq S$ such that every element of $S$ dominates some element of $G$.
+\end{lemma}
+\begin{proof}
+Induction on $k$. In $\Nat^0$ there is a single point, so take $G=S$, which has at most one element. Let $k\geq 1$. If $S=\varnothing$ take $G=\varnothing$. Otherwise choose $a\in S$. For $s\in S$, either $a\leq s$, or $s_i<a_i$ for some coordinate $i$. In the second case $s$ lies in the slice
+\[
+ S_{i,j}=\{s\in S: s_i=j\},\qquad j<a_i .
+\]
+There are at most $\sum_i a_i$ such slices. Deleting coordinate $i$ maps $S_{i,j}$ bijectively onto a subset of $\Nat^{k-1}$, and the inverse map (inserting $j$ at position $i$) is monotone. By the induction hypothesis each image has a finite generating set; lifting it back gives a finite $G_{i,j}\subseteq S_{i,j}$ generating $S_{i,j}$. Then $G=\{a\}\cup\bigcup_{i,\,j<a_i}G_{i,j}$ is finite, lies in $S$, and generates $S$.
+\end{proof}
+
+\begin{theorem}[Finite antichain representation]\label{thm:basis}
+Let $S\subseteq\Nat^k$. Then $\operatorname{Min}(S)$ is finite, ${\uparrow}\operatorname{Min}(S)={\uparrow}S$, and $\operatorname{Min}(S)$ is the unique antichain whose upward closure is ${\uparrow}S$. Moreover $\operatorname{Min}(S)=\varnothing$ iff $S=\varnothing$. In particular, for every cost model $w$ and sequent $\Gamma\vdash A$,
+\[
+ \mathcal R_w(\Gamma,A)={\uparrow}\operatorname{Min}\mathcal A_w(\Gamma,A),
+\]
+where $\operatorname{Min}\mathcal A_w(\Gamma,A)$ is a finite antichain, empty exactly when $\Gamma\vdash A$ is not derivable.
+\end{theorem}
+\begin{proof}
+Take $G$ from Lemma~\ref{lem:fingen} and let $M$ be the set of elements of $G$ minimal within $G$. Since $G$ is finite and strict domination decreases the coordinate sum, every $g\in G$ dominates some element of $M$. Hence ${\uparrow}M={\uparrow}G={\uparrow}S$.
+
+Next, $M=\operatorname{Min}(S)$. If $m\in M$ and $s\in S$ with $s\leq m$, choose $g\in G$ with $g\leq s$; minimality of $m$ in $G$ gives $m\leq g\leq s$, so $m$ is Pareto-minimal in $S$. Conversely, if $p\in\operatorname{Min}(S)$, choose $m\in M$ with $m\leq p$. Since $m\in S$, minimality of $p$ gives $p\leq m$, so $p=m\in M$.
+
+For uniqueness, let $N$ be an antichain with ${\uparrow}N={\uparrow}S$. Let $x\in M$. Then $y\leq x$ for some $y\in N$, and $z\leq y$ for some $z\in M$. Since $M$ is an antichain, $z=x$, so $x\leq y\leq x$ and $x=y\in N$. By symmetry, $N\subseteq M$. Finally, $\operatorname{Min}(S)=\varnothing$ iff ${\uparrow}S=\varnothing$ iff $S=\varnothing$.
+\end{proof}
+
+\begin{corollary}[Dickson's lemma]\label{cor:dickson}
+Every sequence $f:\Nat\to\Nat^k$ has indices $i<j$ with $f(i)\leq f(j)$.
+\end{corollary}
+\begin{proof}
+Apply Lemma~\ref{lem:fingen} to the range of $f$. Its finitely many generators are values $f(n_1),\ldots,f(n_r)$. Let $N>\max_l n_l$. Then $f(N)$ dominates some $f(n_l)$ with $n_l<N$.
+\end{proof}
+
+\paragraph{Logical strength, existence and computability.} The only non-constructive step in the proofs above is the decision whether $S$, and each slice, is empty. Everything else is constructive, including the passage from generators to the antichain and the uniqueness argument. Some such principle is unavoidable. For $k=1$, Theorem~\ref{thm:basis} asserts that every inhabited $S\subseteq\Nat$ has a least element, and for arbitrary $S$ this implies excluded middle for the proposition ``$S$ is inhabited''.
+
+Theorem~\ref{thm:basis} is therefore an existence theorem, not an algorithm. Even for a decidable $S$, a procedure computing $\operatorname{Min}(S)$ would decide whether $S$ is empty, which is impossible in general. For feasibility spectra, computing $\operatorname{Min}\mathcal A_w(\Gamma,A)$ would in particular decide derivability within any given budget. Whether that is decidable for the present calculus is open. Derivations of bounded cost are not finitely many, since $\bot$-elimination concludes arbitrary formulas and zero weights are permitted.
+
+\begin{table}[!ht]
+\centering\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.40\textwidth}>{\raggedright\arraybackslash}p{0.53\textwidth}}
+\hline
+Mathematics & Lean declaration (module)\\\hline
+$\Nat^k$, componentwise order, resource-algebra laws & \texttt{Profile}, \texttt{le\_trans}, \texttt{add\_le\_add}, \dots{} (\texttt{DPT.Spectra.Profile})\\
+Cost model $w$, cost $C_w$; scalar recovery & \texttt{Weights}, \texttt{Derivation.vcost}, \texttt{vcost\_unit} (\texttt{Spectra.Cost})\\
+$\mathcal A_w$, $\mathcal R_w$, $\mathcal R_w={\uparrow}\mathcal A_w$ & \texttt{Attainable}, \texttt{FeasibleV}, \texttt{feasibleV\_iff\_upClosure} (\texttt{Spectra.Region})\\
+Composition inclusions & \texttt{attainable\_mp}, \texttt{attainable\_andI}, \texttt{feasibleV\_andL}, \dots{} (\texttt{Spectra.Region})\\
+Minimal elements under composition & \texttt{paretoMin\_mp\_dominates}, \texttt{paretoMin\_andI\_dominates} (\texttt{Classical.Spectra})\\
+Scalar composition bounds; threshold identity & \texttt{min\_mp}, \texttt{min\_conj\_sandwich}, \texttt{attains\_iff\_min} (\texttt{Spectra.Minimal})\\
+Lemma~\ref{lem:fingen}, relative to deciding inhabitation & \texttt{exists\_generates} (\texttt{Spectra.Basis})\\
+Slices and lifting & \texttt{deleteAt}, \texttt{insertAt}, \texttt{insertAt\_deleteAt}, \texttt{insertAt\_le}\\
+Generators to antichain; $M=\operatorname{Min}(S)$ & \texttt{minimize}, \texttt{isBasis\_minimize}\\
+Uniqueness; empty case; $k=0$ & \texttt{antichain\_unique}, \texttt{IsBasis.unique}, \texttt{IsBasis.eq\_nil\_iff}, \texttt{IsBasis.dim\_zero}\\
+Corollary~\ref{cor:dickson}, relative to deciding inhabitation & \texttt{dickson\_of}; constructive cases $k\leq1$: \texttt{dickson\_one}\\
+Theorem~\ref{thm:basis} and Corollary~\ref{cor:dickson}, unconditional & \texttt{finite\_basis}, \texttt{dickson}, \texttt{spectrum\_basis} (\texttt{DPT.Classical.Spectra})\\\hline
+\end{tabular}
+\caption{Lean counterparts of Section~\ref{sec:spectra}. Finite sets are represented by lists, and equality of finite sets by equality of membership.}\label{tab:spectra}
+\end{table}
+
+\subsection{Composition}
+
+Costs compose additively with the rule overhead. Writing $X+Y=\{x+y:x\in X,y\in Y\}$:
+\[
+ \mathcal A_w(A\to B)+\mathcal A_w(A)+w(\to\!E)\subseteq\mathcal A_w(B),\qquad
+ \mathcal A_w(A)+\mathcal A_w(B)+w(\wedge I)\subseteq\mathcal A_w(A\wedge B),
+\]
+\[
+ \mathcal A_w(A\wedge B)+w(\wedge E_1)\subseteq\mathcal A_w(A),\qquad
+ \mathcal A_w(A\wedge B)+w(\wedge E_2)\subseteq\mathcal A_w(B),
+\]
+with $\Gamma$ fixed throughout. The same inclusions hold for regions. Consequently every element of $\operatorname{Min}\mathcal A_w(A)+\operatorname{Min}\mathcal A_w(B)+w(\wedge I)$ dominates an element of $\operatorname{Min}\mathcal A_w(A\wedge B)$, and likewise for modus ponens. For unit scalar charges this gives
+\[
+ m(B)\leq m(A\to B)+m(A)+1,\qquad \max(m(A),m(B))\leq m(A\wedge B)+1\leq m(A)+m(B)+2 .
+\]
+Here $m$ is $m_\Gamma$. The upper bound for conjunction can be far from tight: from $\Gamma=[A\wedge B]$ we have $m(A\wedge B)=1$ but $m(A)=m(B)=2$. For implication there is no lower bound in terms of components, since $A\to B$ costs $2$ whenever $B\in\Gamma$, whatever the cost of $A$. This is one precise sense in which feasible truth is not compositional.
+
+For the two routes of Section~\ref{sec:uf}, with costs $(2,10)$ and $(7,3)$, the region they generate is ${\uparrow}\{(2,10),(7,3)\}$. A further attainable profile $(8,12)$ would be dominated and would contribute nothing to the basis. The $\ell^1$ scalarization prefers the second route ($10<12$), whereas the first coordinate alone prefers the first ($2<7$). Monotone scalarizations may disagree, and only the antichain is invariant.
+
+\subsection{Correspondence with the Lean formalization}
+
+The constructive modules state Lemma~\ref{lem:fingen}, Theorem~\ref{thm:basis} and Corollary~\ref{cor:dickson} with an explicit hypothesis: for every $n$ and every predicate $Q$ on $\Nat^n$, either $Q$ is inhabited or it is not. The module \texttt{DPT.Classical.Spectra} discharges this hypothesis by excluded middle. It is the only module that depends on \texttt{Classical.choice}, and the axiom audit enforces this boundary. The statement \texttt{spectrum\_basis} contains, for an arbitrary cost model and sequent, all clauses of Theorem~\ref{thm:basis}: the list is the set of Pareto-minimal attainable profiles, its upward closure is the feasibility region, it is an antichain, it is empty iff the sequent is underivable, and it is unique. The formalization concerns the propositional calculus of Section~\ref{sec:lean} with arbitrary rule weights in $\Nat^k$. It does not cover real-valued or structural costs.
 
 \section{Structural Feasibility and the Geometry of Proofs}\label{sec:morphology}
 
@@ -692,7 +791,6 @@ DPT-Lab and the separate ProofScope project \cite{ProofScope2026} share a concer
 
 A future optional interface may pass a versioned proof representation, metric specification, measured values and their provenance between the projects. ProofScope owns the extraction and interpretation pipeline; DPT-Lab owns the definitions, certified structural measurements and resource-policy theorems. A metric or certificate supplied by DPT-Lab is not itself an explanation; a heuristic insight supplied by ProofScope is not a certified structural measurement. Neither repository should depend on the other for its basic operation. No integration or new Lean formalization is asserted in this revision.
 
-
 \section{The Lean Laboratory}\label{sec:lean}
 
 The companion DPT-Lab project uses a deep embedding in Lean 4, rather than pretending that Lean's proof-irrelevant propositions directly store resource measurements. Its initial language is intuitionistic propositional logic with atoms, falsity, conjunction and implication. A derivation is an indexed data type in \texttt{Type}; the context and conclusion are indices, so ill-typed derivations cannot be constructed through its public constructors. This core uses a unit charge for every rule and counts tree nodes.
@@ -704,7 +802,9 @@ Module & Scope\\\hline
 \texttt{DPT.Core} & Syntax, typed derivations, node cost, soundness, certificates\\
 \texttt{DPT.Policy} & Bounded integer policies and threshold evidence\\
 \texttt{DPT.Expansion} & Hole replacement and shared-tree expansion\\
-\texttt{DPT.Examples} & Executable examples and regression assertions\\\hline
+\texttt{DPT.Examples} & Executable examples and regression assertions\\
+\texttt{DPT.Spectra.*} & Vector costs, regions, finite basis (Section~\ref{sec:spectra})\\
+\texttt{DPT.Classical.Spectra} & Dickson's lemma, unconditional finite basis\\\hline
 \end{tabular}
 \end{center}
 
@@ -718,7 +818,7 @@ Module & Scope\\\hline
 
 \paragraph{Expansion.} Theorems \ref{thm:plug} and \ref{thm:dup} correspond to the proof skeleton module, which does not encode typing or reduction. For $n=10$ its expanded tree has 2047 nodes. The shared definition chain has 11 proof nodes in the stated abstract representation; this count is not formalized, since no DAG representation is implemented. A separate verification script checks the tree count for the actual derivations $p_n$: $C(p_n)+1=2^{n+1}$.
 
-\paragraph{Verification status.} The Lean library builds with the pinned Lean~4.19.0 toolchain from a clean tree, with warnings treated as errors and no Mathlib dependency. It contains no \texttt{sorry}, \texttt{admit}, \texttt{native\_decide} or user-declared axiom. A semantic audit inspects the axioms on which every kernel-checked declaration actually depends. The only axioms used are Lean's standard \texttt{propext} and \texttt{Quot.sound}; in particular no result uses \texttt{Classical.choice}. The executable examples produce the values stated above. A separate set of verification scripts, outside the library, checks four claims of this paper that the library does not state directly: the certificate characterization, Theorem~\ref{thm:budget}(4), the contradiction-cost example of Section~\ref{sec:uf}, and the derivation-level exponential count. The repository's \texttt{docs/VALIDATION.md} records the commands, the audit policy and the remaining gaps. Kernel acceptance establishes the formal statements in Table~\ref{tab:scope}, with exactly the scope stated there, and nothing further.
+\paragraph{Verification status.} The Lean library builds with the pinned Lean~4.19.0 toolchain from a clean tree, with warnings treated as errors and no Mathlib dependency. It contains no \texttt{sorry}, \texttt{admit}, \texttt{native\_decide} or user-declared axiom. A semantic audit inspects the axioms on which every kernel-checked declaration actually depends. The constructive modules use only Lean's standard \texttt{propext} and \texttt{Quot.sound}. \texttt{Classical.choice} is used only in \texttt{DPT.Classical.Spectra}, for the existence statements of Section~\ref{sec:spectra}; the audit fails the build if it appears in any other module. The executable examples produce the values stated above. A separate set of verification scripts, outside the library, checks four claims of this paper that the library does not state directly: the certificate characterization, Theorem~\ref{thm:budget}(4), the contradiction-cost example of Section~\ref{sec:uf}, and the derivation-level exponential count. The repository's \texttt{docs/VALIDATION.md} records the commands, the audit policy and the remaining gaps. Kernel acceptance establishes the formal statements in Tables~\ref{tab:scope} and~\ref{tab:spectra}, with exactly the scope stated there, and nothing further.
 
 \begin{table}[ht]
 \centering\small
@@ -735,7 +835,7 @@ Lean declaration & Formalized statement and scope\\\hline
 \texttt{Tree.size\_plug} & Theorem~\ref{thm:plug} for binder-free unit-node skeletons; no typing, binders or reduction.\\
 \texttt{duplicate\_size} & Proposition~\ref{thm:dup} for the untyped skeleton tree; the shared-DAG comparison is not formalized.\\\hline
 \end{tabular}
-\caption{Formalized results and their exact scope. Everything else in this paper is unformalized. This includes general resource algebras, vector costs, real-valued TTPs, $\mathsf{FT}_B$, minimum costs, rule-local propagation, frontiers, structural feasibility, and the $\Pi/\Sigma/\Id$ translation.}\label{tab:scope}
+\caption{Formalized results of the propositional core and their exact scope. The feasibility-spectra results are listed in Table~\ref{tab:spectra}. Everything else in this paper is unformalized. This includes general resource algebras, real-valued TTPs, $\mathsf{FT}_B$ as a supremum, rule-local propagation, structural feasibility, and the $\Pi/\Sigma/\Id$ translation.}\label{tab:scope}
 \end{table}
 
 \section{Future Work}

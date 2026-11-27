@@ -73,6 +73,19 @@ theorem exists_paretoMin_attainable (h : Attainable w Γ A c) :
     ∃ m, ParetoMin (Attainable w Γ A) m ∧ m ≤ c :=
   exists_paretoMin_below (strictBelowDecidable _) c h
 
+/-- Minimal profiles under `∧I`: the sum of minimal profiles of the conjuncts plus
+    the overhead dominates a minimal profile of the conjunction. -/
+theorem paretoMin_andI_dominates (hm : ParetoMin (Attainable w Γ A) m)
+    (hn : ParetoMin (Attainable w Γ B) n) :
+    ∃ r, ParetoMin (Attainable w Γ (.conj A B)) r ∧ r ≤ m + n + w .andI :=
+  exists_paretoMin_attainable (attainable_andI hm.1 hn.1)
+
+/-- Minimal profiles under `→E`. -/
+theorem paretoMin_mp_dominates (hm : ParetoMin (Attainable w Γ (.impl A B)) m)
+    (hn : ParetoMin (Attainable w Γ A) n) :
+    ∃ r, ParetoMin (Attainable w Γ B) r ∧ r ≤ m + n + w .impE :=
+  exists_paretoMin_attainable (attainable_mp hm.1 hn.1)
+
 /-- `m_Γ(A)` exists for every derivable sequent (not effectively, in general). -/
 theorem exists_minCost (p : Derivation Γ A) : ∃ n, IsMinCost Γ A n := by
   obtain ⟨m, ⟨⟨q, hq⟩, hmin⟩, _⟩ :=

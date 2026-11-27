@@ -1,5 +1,7 @@
 # Validation report — DPT-Lab v0.3 baseline
 
+> Historical record of the v0.3 validation. For the v0.4 feasibility-spectra extension see [FEASIBILITY_SPECTRA.md](FEASIBILITY_SPECTRA.md) §8. Since then the audit also skips compiler `_spec*` specializations, and the declaration count has grown.
+
 Branch `validation-v03`, based on `d486acb` (Initial DPT-Lab v0.3). Validation date 2026-11-27.
 This step only validates what exists. It does not add to the library: the `DPT` library source is unchanged.
 

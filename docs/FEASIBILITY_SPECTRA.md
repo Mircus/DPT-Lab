@@ -1,6 +1,6 @@
 # Feasibility spectra (v0.4 research note)
 
-Branch `feasibility-spectra-v04`. This note is the mathematical companion to `DPT/Spectra/*` and `DPT/Classical/Spectra.lean`. Each claim below is tagged:
+Branch `feasibility-spectra-v04` (paper v0.4). This note is the mathematical companion to `DPT/Spectra/*` and `DPT/Classical/Spectra.lean`. Each claim below is tagged:
 
 - **[L]** proved in Lean, constructive
 - **[Lc]** proved in Lean using classical logic
@@ -108,45 +108,81 @@ There is no lower bound for implication in terms of components. A→B is derivab
 
 The Lean check concerns the two exhibited derivations. It does not prove that these are the only minimal profiles of Q.
 
-## 6. Finite basis and Dickson's lemma
+## 6. Finite basis theorem and Dickson's lemma
 
-**Dickson's lemma (sequence form).** Every f : ℕ → ℕ^k has indices i < j with f(i) ≤ f(j). In Lean, `Dickson k` is a `Prop` used as a hypothesis, not as an axiom.
+The manuscript's section "Feasibility Spectra and their Finite Antichain Representation" gives the human-readable proofs, with a correspondence table. Lean: `DPT/Spectra/Basis.lean` and `DPT/Classical/Spectra.lean`.
 
-**Thm 6.1 [L]** `Dickson 0` and `Dickson 1` hold. For k = 1 the proof is constructive: a sequence starting at value n has a good pair among its first n + 2 terms.
+**Lemma 6.1 (finite generation) [Lh]/[Lc]** Every S ⊆ ℕ^k has a finite G ⊆ S such that every element of S dominates an element of G (`exists_generates`).
 
-**Thm 6.2 (finite basis) [Lh]/[Lc]** Assume `Dickson k`. Then for every P ⊆ ℕ^k:
+*Geometric proof, by induction on k.*
 
-1. Every sequence of Pareto-minimal elements of P repeats a value [Lh, constructive given the hypothesis].
-2. The set of Pareto-minimal elements of P is the set of entries of a finite list [Lh + Lc].
+- ℕ^0 is a single point.
+- For k + 1, if S is empty take G = ∅. Otherwise pick a ∈ S.
+- Every s ∈ S either dominates a, or has s_i < a_i for some i, i.e. lies in a slice `S_{i,j} = {s ∈ S | s_i = j}` with j < a_i.
+- Deleting coordinate i (`deleteAt`) embeds each slice in ℕ^k. The induction hypothesis applies, and the generators are lifted back by inserting j at position i (`insertAt`, which is monotone).
+- G = {a} ∪ ⋃ G_{i,j}.
 
-With Thm 4.2, every feasibility region `Reg_w(Γ,A) ⊆ ℕ^k` is the upward closure of finitely many attainable profiles. For k = 1 this is unconditional: the region is `[m, ∞)` or empty.
+This is the approach you proposed. It formalized directly, in about 120 lines including the coordinate maps, with no infinite sequences or subsequence extraction. I therefore did not implement the subsequence/WQO route.
 
-### Dickson feasibility study
+**Thm 6.2 (finite antichain representation) [Lh]/[Lc]** For every S ⊆ ℕ^k there is a finite list M with all of the following properties (`exists_basis`, `IsBasis`):
 
-| Route | Content | Estimate | Assessment |
-|---|---|---|---|
-| A. Self-contained classical proof | Peak lemma: every ℕ-sequence has a nondecreasing subsequence (classical, about 100 lines). Strengthen to "every sequence in ℕ^k has a subsequence nondecreasing in all coordinates" by induction on k, using subsequence composition (about 100–150 lines). `Dickson k` follows from the first two terms. | 250–350 lines; no new dependency | **Recommended.** It fits the existing pattern (statement constructive, proof in `DPT.Classical`). It keeps DPT-Lab Mathlib-free and keeps the toolchain pinned. The obstacles are routine bookkeeping with strictly monotone index maps, without Mathlib's `StrictMono` API. |
-| B. Constructive proof | Almost-full relations: ≤ on ℕ is almost full, and almost-full relations are closed under products (intuitionistic Ramsey). Reference: Vytiniotis–Coquand–Wahlstedt, *Stop when you are almost-full* (ITP 2012, in Coq). | 600–1000 lines | Mathematically the better fit for a constructive baseline, because it makes the k = 1 bounded-search argument uniform. Too large for this milestone. |
-| C. Import Mathlib | Mathlib states Dickson-type results as partial well-orders on finite products. I believe the lemma is `Pi.isPWO` in `Mathlib/Order/WellFoundedSet.lean`, with antichain finiteness derivable there; I have **not** verified the exact names against a Mathlib release compatible with Lean 4.19.0. | Trivial proof; heavy dependency | **Not preferable now.** It brings in a large dependency and build time, and couples us to Mathlib's release cadence under the pinned toolchain, for one lemma. It becomes reasonable if later milestones need substantial order theory: well-quasi-orders on words or trees, or Higman/Kruskal for proof skeletons. |
+1. Its entries are exactly `Min(S)`.
+2. `↑M = ↑S`.
+3. It is an antichain.
+4. It is empty iff S is empty (`IsBasis.eq_nil_iff`).
+5. In dimension 0 it has at most one distinct entry (`IsBasis.dim_zero`).
+6. Every antichain with the same upward closure has the same entries (`antichain_unique`, `IsBasis.unique`).
 
-Recommendation: route A in a follow-up, once you confirm it. `DPT.Classical.finite_basis` already takes `Dickson k` as its only open hypothesis, so a proof of `∀ k, Dickson k` immediately makes Thm 6.2 unconditional.
+*Proof.* Minimize the generators of Lemma 6.1 (`minimize`, `isBasis_minimize`): descent on the coordinate sum inside a finite list, then the two inclusions and the uniqueness argument. This part is constructive.
+
+**Thm 6.3 (feasibility spectra) [Lc]** For every cost model w : Rule → ℕ^k and sequent Γ ⊢ A, `spectrum_basis` gives a list M with:
+
+- entries exactly the Pareto-minimal attainable profiles;
+- `b` feasible iff `b` dominates an entry of M;
+- M an antichain;
+- M empty iff Γ ⊢ A has no derivation;
+- uniqueness among antichains with the same feasible region.
+
+In addition, the sum of minimal profiles of the premises plus the rule overhead dominates a minimal profile of the conclusion, for ∧I and →E (`paretoMin_andI_dominates`, `paretoMin_mp_dominates`).
+
+**Cor 6.4 (Dickson's lemma, every k) [Lh]/[Lc]** Every f : ℕ → ℕ^k has a good pair (`dickson_of`, `Classical.dickson`). Apply Lemma 6.1 to the range of f and take an index beyond those of the finitely many generators. Dickson is now a **theorem**, and no result carries it as a hypothesis. The earlier Dickson-conditional `finite_basis` has been replaced by the unconditional one.
+
+### Where classical logic enters, and what is computable
+
+**Where classical logic enters.** The constructive modules take one explicit hypothesis, `ExistsDecidable`: for every n and every predicate Q on ℕ^n, Q is inhabited or not. It is used only to decide whether S, and each slice, is empty. `DPT.Classical.Spectra` discharges it by excluded middle, and it is the only module whose results depend on `Classical.choice`.
+
+This use is necessary in general. For k = 1, Thm 6.2 gives a least element of every inhabited S ⊆ ℕ, and the least-number principle for arbitrary predicates implies excluded middle for "S is inhabited". `dickson_one` and the minimization step remain fully constructive.
+
+**What is computable.** All results are `Prop`-level existence statements; none is an algorithm.
+
+- For a decidable S ⊆ ℕ^k, computing `Min(S)` would decide emptiness of S, which is impossible in general.
+- For spectra, a computed basis would decide feasibility at every budget. Whether that is decidable for this calculus is open (§7).
+- When S is given by a finite list, the basis *is* computed. `minimize` is executable, and the examples evaluate it by `rfl`: `minimize [(2,10),(7,3),(8,12)] = [(2,10),(7,3)]`.
+
+### Routes not taken
+
+| Route | Status |
+|---|---|
+| Subsequence / WQO proof (classical) | Not needed: the geometric proof is shorter and avoids index bookkeeping. |
+| Constructive almost-full relations | Still the right tool for a fully constructive Dickson for k ≥ 2. Not pursued in this milestone. |
+| Mathlib | Not used. A self-contained proof without the dependency was short, so importing Mathlib for one lemma was never justified. |
 
 ## 7. Conjectures and open questions
 
-1. **[C] Dickson for all k**, to be formalized via route A.
-2. **[C] Decidability of feasibility.** For fixed Γ, A, w and b, is `b ∈ Reg_w(Γ,A)` decidable?
-   - ⊥E can conclude arbitrary formulas at fixed cost, so there are infinitely many derivations below any budget containing ⊥E-subtrees.
+1. **[C] Decidability of feasibility.** For fixed Γ, A, w and b, is `b ∈ Reg_w(Γ,A)` decidable?
+   - ⊥E concludes arbitrary formulas at fixed cost, and zero weights are allowed, so bounded-cost derivations are not finitely many.
    - A positive answer would need a cost-aware subformula property.
-   - Zero weights, as in Example 5.4, permit infinitely many derivations with equal cost.
-   - If decidable, Thm 4.2 and Cor 4.3 become constructive and m_Γ(A) becomes computable.
-3. **[C] Normalization and the cut bound.** `m(B) ≤ m(A→B) + m(A) + 1` is a cut bound. How large can the gap be between m(B) and the minimum cost over *normal* derivations? The exponential gap for skeletons (`duplicate_size`) suggests it is large, but nothing here proves it.
-4. **[C] Shape of frontiers under composition.** Characterize `Min(A∧B)` from `Min(A)` and `Min(B)` beyond the domination inclusion of Cor 5.2. Can `Min(A∧B)` contain profiles not dominated by any `Min(A)+Min(B)+w(∧I)` element? Yes, when A∧B is itself a hypothesis (Example 5.3), so only the one-sided inclusion can hold in general.
-5. **[C] Compositional bounds for FT_B.** Thm 4.4 and Cor 5.2 give a lower bound: `FT_B(A∧B) ≥ δ(m(A)+m(B)+1)` when that cost is within B. No upper bound in terms of components exists for →. A *partial* compositional semantics (inequalities only) may be achievable for the →-free fragment.
+   - It would make Thm 6.3 effective and the minimum cost m_Γ(A) computable.
+2. **[C] Constructive Dickson for k ≥ 2** (almost-full relations), removing `ExistsDecidable` from `dickson_of`. It is not needed for any result here.
+3. **[C] Normalization and the cut bound.** How large can the gap be between m(B) and the minimum cost over *normal* derivations?
+4. **[C] Frontiers under composition.** Characterize `Min(A∧B)` from `Min(A)` and `Min(B)` beyond the one-sided domination of Thm 6.3. When A∧B is itself a hypothesis, `Min(A∧B)` contains profiles below every sum.
+5. **[C] Partial compositional bounds for FT_B.** These are lower bounds via composition. No upper bound in terms of components exists for →.
 
 ## 8. Verification status (this branch)
 
 - `lake build --wfail` succeeds from a clean tree (Lean 4.19.0, no Mathlib). The v0.2 modules and outputs are unchanged.
-- The semantic axiom audit (`lake build --wfail DPTValidation`) passes on 521 declarations.
-  - All `DPT.Spectra.*` results use at most `propext` and `Quot.sound`.
-  - `Classical.choice` appears only in `DPT.Classical.Spectra` (`exists_minCost`, `finite_basis`, and their dependants), where the audit policy permits it.
-- Nothing in this note is reflected in the manuscript yet.
+- The semantic axiom audit (`lake build --wfail DPTValidation`) passes on 578 declarations.
+  - Every `DPT.Spectra.*` result uses at most `propext` and `Quot.sound`.
+  - `Classical.choice` appears only in `DPT.Classical.Spectra`, where the policy permits it.
+  - The audit also skips compiler `_spec*` specializations: like `_cstage*`/`_elambda*` they are code-generator IR, not kernel-checked declarations.
+- There are no `sorry`, `admit`, `native_decide` or custom axioms, and no toolchain change.

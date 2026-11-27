@@ -26,7 +26,8 @@ def required : List Lean.Name :=
    ``DPT.exists_generates, ``DPT.isBasis_minimize, ``DPT.exists_basis,
    ``DPT.antichain_unique, ``DPT.IsBasis.unique, ``DPT.IsBasis.eq_nil_iff, ``DPT.dickson_of,
    ``DPT.Classical.exists_minCost, ``DPT.Classical.dickson, ``DPT.Classical.finite_basis,
-   ``DPT.Classical.spectrum_basis]
+   ``DPT.Classical.spectrum_basis, ``DPT.Classical.paretoMin_andI_dominates,
+   ``DPT.Classical.paretoMin_mp_dominates]
 
 run_cmd audit inScope required
 

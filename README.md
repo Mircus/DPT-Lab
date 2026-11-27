@@ -1,6 +1,6 @@
 # DPT-Lab — Dissipative Proof Theory
 
-Research prototype accompanying **Dissipative Proof Theory via Resource-Bounded Curry–Howard**, Mirco A. Mannucci, HoloMathics LLC (paper v0.3, November 2026; Lean starter unchanged from v0.2).
+Research prototype accompanying **Dissipative Proof Theory via Resource-Bounded Curry–Howard**, Mirco A. Mannucci, HoloMathics LLC (paper v0.4, November 2026).
 
 [Read the paper (PDF)](Paper/main.pdf) · [LaTeX source](Paper/main.tex) · [Research roadmap](docs/ROADMAP.md) · [Scope and ProofScope boundary](docs/SCOPE.md)
 
@@ -23,11 +23,13 @@ Install Lean with [elan](https://lean-lang.org/install/). From the repository ro
 ```sh
 lake build
 lake env lean DPT/Examples.lean
+lake build DPTValidation   # axiom audit + paper-claim probes
+Paper/build.sh             # reproducible PDF build (Docker, TeX Live)
 ```
 
 The repository pins Lean 4.19.0 (a baseline, not a claim that this is the latest release). It uses only `Std`, with no Mathlib dependency. The first run may need internet access to install the pinned compiler.
 
-**Validation status:** `lake build --wfail` succeeds with Lean 4.19.0 from a clean tree, the examples produce the outputs below, and `#print axioms` shows only `propext` and `Quot.sound` (no `sorryAx`, no `Classical.choice`). No `sorry`, `admit` or `axiom` declarations. See [docs/VALIDATION.md](docs/VALIDATION.md) for details, including theorem-to-paper faithfulness and known gaps.
+**Validation status:** `lake build --wfail` succeeds with Lean 4.19.0 from a clean tree, and the examples produce the outputs below. There are no `sorry`, `admit`, `native_decide` or `axiom` declarations. A semantic audit (`lake build DPTValidation`) checks the axioms of every declaration. The constructive modules use only `propext` and `Quot.sound`; `Classical.choice` occurs only in `DPT/Classical/`. See [docs/VALIDATION.md](docs/VALIDATION.md) (v0.3 validation) and [docs/FEASIBILITY_SPECTRA.md](docs/FEASIBILITY_SPECTRA.md) §8 (v0.4).
 
 ## What is included
 
@@ -37,8 +39,8 @@ The repository pins Lean 4.19.0 (a baseline, not a claim that this is the latest
 | `DPT/Policy.lean` | Antitone integer credibility policies, hard cutoff, threshold evidence |
 | `DPT/Expansion.lean` | Exact replacement size identity and exponential unfolding of shared proof skeletons |
 | `DPT/Examples.lean` | Modus ponens, accepted/rejected certificates, policy and expansion examples |
-| `DPT/Spectra/` | v0.4: ℕ^k profiles, weighted vector costs, feasibility regions, dominance, Pareto minima, Dickson (k ≤ 1); see [docs/FEASIBILITY_SPECTRA.md](docs/FEASIBILITY_SPECTRA.md) |
-| `DPT/Classical/` | v0.4: classical consequences (existence of minima, finite basis from Dickson); the only place `Classical.choice` is permitted |
+| `DPT/Spectra/` | v0.4: ℕ^k profiles, weighted vector costs, feasibility regions, dominance, Pareto minima, finite basis theorem (geometric proof); see [docs/FEASIBILITY_SPECTRA.md](docs/FEASIBILITY_SPECTRA.md) |
+| `DPT/Classical/` | v0.4: Dickson's lemma for every k, unconditional finite basis of feasibility spectra; the only place `Classical.choice` is permitted |
 | `validation/` | Semantic axiom audit and paper-claim regression probes (`lake build DPTValidation`) |
 | `Paper/` | Revised manuscript and compiled PDF |
 | `docs/` | Theorem map, scope and development roadmap |
