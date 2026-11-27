@@ -4,3 +4,10 @@ defaultTargets = ["DPT"]
 
 [[lean_lib]]
 name = "DPT"
+
+# Validation instruments (regression probes and the semantic axiom audit).
+# Not a default target and not imported by DPT.
+[[lean_lib]]
+name = "DPTValidation"
+srcDir = "validation"
+roots = ["AxiomAuditCore", "PaperClaimProbes", "AxiomAudit"]

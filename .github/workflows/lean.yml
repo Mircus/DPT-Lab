@@ -6,31 +6,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Installs the toolchain pinned in lean-toolchain and runs `lake build`.
+      # --wfail also rejects `sorry` inside `example`s ("declaration uses sorry").
       - uses: leanprover/lean-action@v1
         with:
           build-args: "--wfail"
       - name: Run examples
         run: lake env lean DPT/Examples.lean
-      - name: Reject proof placeholders and unsafe escape hatches
+      # Authoritative check for logical assumptions: inspects the axioms each
+      # kernel-checked declaration actually depends on (validation/AxiomAuditCore.lean).
+      - name: Semantic axiom audit and paper-claim probes
+        run: lake build --wfail DPTValidation
+      # Secondary lexical check for things the axiom audit cannot see:
+      # runtime trust hatches (#eval may disagree with the kernel), kernel-bypass
+      # options, and native_decide inside `example`s (not stored in the environment).
+      # Line and block comments are stripped first so prose does not trigger it.
+      - name: Reject trust escape hatches
         shell: bash
         run: |
-          set -u
-          pattern='(^|[^[:alnum:]_])(sorry|admit|native_decide)([^[:alnum:]_]|$)|^[[:space:]]*(private[[:space:]]+|noncomputable[[:space:]]+)*(axiom|unsafe|opaque)[[:space:]]|@\[(implemented_by|extern)'
-          set +e
-          grep -REn "$pattern" --include="*.lean" DPT DPT.lean scripts
-          status=$?
-          set -e
-          # grep: 0 = match found (fail), 1 = no match (pass), >1 = grep error (fail).
-          if [ "$status" -eq 0 ]; then echo "Forbidden construct found."; exit 1; fi
-          if [ "$status" -gt 1 ]; then echo "grep failed with status $status."; exit 1; fi
-          echo "No placeholders or escape hatches found."
-      - name: Axiom audit
-        shell: bash
-        run: |
-          lake env lean scripts/AxiomAudit.lean | tee axioms.txt
-          if grep -Eq "sorryAx|Classical\.choice|ofReduceBool" axioms.txt; then
-            echo "Unexpected axiom dependency."; exit 1
-          fi
-          test "$(grep -c "axioms" axioms.txt)" -eq 15
-      - name: Paper-claim probes
-        run: lake env lean scripts/PaperClaimProbes.lean
+          set -euo pipefail
+          pattern='(^|[^[:alnum:]_])(native_decide|unsafe)([^[:alnum:]_]|$)|@\[(implemented_by|extern)|skipKernelTC'
+          found=0
+          while IFS= read -r -d '' f; do
+            if perl -0pe 's{/-.*?-/}{}gs; s{--.*}{}g' "$f" | grep -En "$pattern"; then echo "  in $f"; found=1; fi
+          done < <(find DPT DPT.lean validation -name '*.lean' -print0)
+          if [ "$found" -ne 0 ]; then echo "Forbidden construct found."; exit 1; fi
+          echo "No trust escape hatches found."

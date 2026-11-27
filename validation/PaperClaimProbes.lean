@@ -3,7 +3,7 @@ import DPT
     not state directly. This file is a verification script, NOT part of the `DPT`
     library: nothing here is imported by DPT or counted as a formalized result in
     docs/ROADMAP.md. See docs/VALIDATION.md, section "Paper-claim probes".
-    Run with: lake env lean scripts/PaperClaimProbes.lean -/
+    Built by: lake build DPTValidation -/
 namespace DPT.Probe
 open DPT
 
@@ -55,7 +55,4 @@ theorem pn_cost (n : Nat) : (pn n).cost + 1 = 2 ^ (n+1) := by
   | zero => rfl
   | succ n ih => simp only [pn, Derivation.cost, Nat.pow_succ] at *; omega
 
-#print axioms DPT.Probe.not_feasible_bot_2
-#print axioms DPT.Probe.pn_cost
-#print axioms DPT.Probe.accept_iff
 end DPT.Probe

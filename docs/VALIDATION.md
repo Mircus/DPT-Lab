@@ -32,8 +32,8 @@ All nine `example` assertions in `DPT/Examples.lean` (`rfl`/`decide`) are accept
 
 ## 3. Placeholders and axioms
 
-- No `sorry`, `admit`, `native_decide`, `axiom`, `opaque`, `unsafe`, `implemented_by` or `extern` anywhere in `DPT/`, `DPT.lean` or `scripts/`.
-- `scripts/AxiomAudit.lean` runs `#print axioms` on all 15 declarations named in the ROADMAP:
+- No `sorry`, `admit`, `native_decide`, `axiom`, `opaque`, `unsafe`, `implemented_by` or `extern` anywhere in `DPT/`, `DPT.lean` or `validation/`.
+- The initial audit ran `#print axioms` on the 15 declarations named in the ROADMAP. The semantic audit in §4a supersedes it and gives the same results:
 
 | Declaration | Axioms |
 |---|---|
@@ -50,12 +50,45 @@ I reviewed it statically. It could not be run here: `gh` is not authenticated an
 | Finding | Severity | Correction |
 |---|---|---|
 | The placeholder step `! grep …` passes **silently** when grep itself fails (exit 2 negated to 0), for example if a path is missing. I reproduced this locally. | Implementation bug | Replaced with an explicit status check: 0 means fail, 1 means pass, >1 means fail |
-| The scan did not cover `axiom` declarations, `native_decide`, `implemented_by`/`extern`, or `scripts/` | Gap | Pattern extended |
-| No axiom audit in CI | Gap (ROADMAP step 1) | Added a step that runs `scripts/AxiomAudit.lean`. It fails on `sorryAx`/`Classical.choice`/`ofReduceBool` and checks that all 15 lines are present |
+| The scan did not cover `axiom` declarations, `native_decide`, `implemented_by`/`extern`, or the scripts | Gap | Pattern extended (superseded by §4a) |
+| No axiom audit in CI | Gap (ROADMAP step 1) | Added (superseded by the semantic audit, §4a) |
 | Build warnings not enforced | Hardening | `build-args: "--wfail"` |
-| Paper-claim probes not run | Gap | Added a step for `scripts/PaperClaimProbes.lean` |
+| Paper-claim probes not run | Gap | Added; now built as part of `DPTValidation` |
 
-Rejecting `Classical.choice` is a deliberate tripwire, because the current baseline is choice-free. Relax it explicitly if later classical work needs it. **CI green on GitHub is still unconfirmed**: it needs a push of this branch.
+### 4a. Revised audit (consolidation, Phase A.6)
+
+The first audit mixed two different questions: "which axioms does a theorem rest on?" (a logical question) and "does a forbidden word appear in the text?" (a lexical one). These are now separated.
+
+**Semantic audit (authoritative), `validation/AxiomAuditCore.lean` and `validation/AxiomAudit.lean`.** This is built by `lake build --wfail DPTValidation` and fails the build on violation.
+
+- It visits every constant whose module of origin is `DPT*` or `PaperClaimProbes`: 289 at present, including auxiliary `match_`/`proof_` declarations. For each one it computes `Lean.collectAxioms`.
+- Policy by module:
+  - `propext` and `Quot.sound` are always allowed.
+  - `Classical.choice` is allowed **only** in modules with a `Classical` name component, such as a future `DPT.Classical.*`. It is excluded from the constructive baseline, but it is not treated as illegitimate in itself.
+  - Anything else fails: `sorryAx`, `Lean.ofReduceBool`/`ofReduceNat` (from `native_decide`), or any user `axiom`.
+- The 19 ROADMAP and probe declarations must exist, which guards against a theorem silently disappearing through a rename. Their axiom sets are printed.
+- Code-generator IR constants (`_cstage*`, `_elambda*`) are skipped as roots. They are not kernel-checked and legitimately mention `lcProof`. This is sound, because a kernel-checked declaration that used one would still show the offending axiom in its own set.
+- Negative tests, run locally:
+  - a keyword only in a comment: passes
+  - `sorry`: fails (`sorryAx`)
+  - `native_decide`: fails (`Lean.ofReduceBool`)
+  - a custom `axiom`: fails (the axiom's name)
+  - `Classical.em` in a baseline module: fails (`Classical.choice`)
+  - the `Classical` module policy admits choice
+
+**Lexical scan (secondary).** This covers only what the axiom audit cannot see:
+
+- `@[implemented_by]`/`@[extern]` and `unsafe`, which can make `#eval` output disagree with the kernel without adding any axiom
+- `debug.skipKernelTC`
+- `native_decide` inside `example`s, which are not stored in the environment
+
+Line and block comments are stripped before matching. `sorry` inside an `example` is caught instead by `--wfail` ("declaration uses sorry").
+
+Known limits:
+
+- The comment stripper does not parse string literals.
+- A `Classical`-named module is a convention, not an enforcement of content.
+- Declarations in files outside both libraries are not audited.
 
 ## 5. Faithfulness of theorem statements to the paper
 
@@ -75,7 +108,7 @@ Rejecting `Classical.choice` is a deliberate tripwire, because the current basel
 | §uf: from {P, P→⊥}, a contradiction costs 3 and none costs 1 or 2 | not in library | Verified by the probes (`Feasible T .bot 3` and `not_feasible_bot_2`) |
 | §Lean module table and example numbers (3, accept/reject, 7, 2047) | `Examples.lean` | Match the observed output |
 
-Paper-claim probes (`scripts/PaperClaimProbes.lean`) are verification scripts outside the `DPT` library. They do not count as formalized library results in ROADMAP. They can be promoted into the library later, or deleted, without affecting anything else.
+Paper-claim probes (`validation/PaperClaimProbes.lean`) are retained as a **regression verification instrument**. They live in the separate `DPTValidation` library, which `DPT` does not import, and they do not count as formalized library results in ROADMAP.
 
 ### Paper content with no Lean counterpart (expected at v0.3, listed so nothing is assumed formalized)
 
@@ -129,6 +162,5 @@ There is no ProofScope dependency, import, submodule or shared code. `lake-manif
 ```sh
 rm -rf .lake && lake build --wfail
 lake env lean DPT/Examples.lean
-lake env lean scripts/AxiomAudit.lean
-lake env lean scripts/PaperClaimProbes.lean
+lake build --wfail DPTValidation   # semantic axiom audit + paper-claim probes
 ```
