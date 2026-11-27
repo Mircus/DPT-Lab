@@ -370,7 +370,7 @@ A constructive natural deduction proof $\pi$ of $\varphi$ is mapped to a term $t
 
 The displayed translation is for a constructive fragment. Add sum types and their eliminator for disjunction, an empty type for falsity, and identity elimination for equality. Existential elimination requires the usual eigenvariable condition. In a proof-irrelevant Lean encoding, existential evidence in \texttt{Prop} is not generally extractable as data; a dependent pair in \texttt{Type} is the appropriate witness-producing encoding. Classical derivations require an explicit classical principle or a specified negative translation, with its costs charged. The Lean prototype below formalizes only $\wedge,\to,\bot$ and atoms.
 
-\subsection{Cost extraction theorem}
+\subsection{Cost extraction (schematic construction)}
 \begin{construction}[Costed constructive translation (schematic)]\label{con:translation}
 Fix a resource algebra and rule overheads $\kappa_{\text{rule}}$.
 Given a constructive natural deduction proof $\pi$ of $\varphi$ in the displayed fragment, define its Curry--Howard translation $t_\pi$ and a cost $\res_\pi$ by simultaneous recursion on $\pi$, sending each inference rule to the corresponding term former and adding that former's overhead. The intended judgement is
