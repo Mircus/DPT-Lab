@@ -50,7 +50,6 @@ cd DPT-Lab
 lake build --wfail                 # library, warnings treated as errors
 lake env lean DPT/Examples.lean    # scalar smoke test
 lake build --wfail DPTValidation   # semantic axiom audit + paper-claim probes
-Paper/build.sh                     # optional: reproducible PDF build (Docker, TeX Live)
 ```
 
 The repository pins Lean 4.19.0 and has no Mathlib dependency (core and `Std` only). The first build may download the compiler. See [validation notes](docs/VALIDATION.md) for the axiom-audit procedure and regression checks.
@@ -70,7 +69,6 @@ true
 | Path | What's there |
 | --- | --- |
 | [`Paper/main.pdf`](Paper/main.pdf) | Research paper, including the geometric finite-basis proof and bibliography |
-| [`Paper/main.tex`](Paper/main.tex) | LaTeX source; [`Paper/build.sh`](Paper/build.sh) rebuilds the PDF reproducibly |
 | [`DPT/`](DPT/) | Lean definitions, theorems and examples: `Core` (derivations, costs, soundness, budget laws, certificates), `Policy` (credibility policies), `Expansion` (skeleton unfolding), `Examples` |
 | [`DPT/Spectra/`](DPT/Spectra/) | Resource profiles, feasibility regions, Pareto minima, finite basis theory |
 | [`DPT/Classical/`](DPT/Classical/) | Explicitly isolated classical results; the only place `Classical.choice` is permitted |
@@ -91,7 +89,7 @@ You do not have to be a Lean expert. Mathematicians, logicians, constructive mat
 
 ## Verification and release status
 
-The v0.4 baseline is commit `d4cef49` on `main`. On that commit, a clean Lean 4.19.0 build passes with warnings treated as failures; the examples, paper-claim probes and semantic axiom audit (578 declarations) pass; no `sorry`, `admit`, `native_decide` or custom axioms occur; and `Paper/build.sh` reproduces the committed 29-page `Paper/main.pdf` byte for byte under the `texlive/texlive:latest-medium` image. Constructive modules use only `propext` and `Quot.sound`; `Classical.choice` is confined to `DPT.Classical.Spectra`, and existence there does not imply computability.
+The v0.4 baseline is commit `d4cef49` on `main`. On that commit, a clean Lean 4.19.0 build passes with warnings treated as failures; the examples, paper-claim probes and semantic axiom audit (578 declarations) pass; no `sorry`, `admit`, `native_decide` or custom axioms occur; and the committed 29-page `Paper/main.pdf` was rebuilt byte for byte from its LaTeX source under the `texlive/texlive:latest-medium` image. The LaTeX source is not distributed in this repository. Constructive modules use only `propext` and `Quot.sound`; `Classical.choice` is confined to `DPT.Classical.Spectra`, and existence there does not imply computability.
 
 GitHub Actions passed on the three branch tips integrated into v0.4, as checked by the maintainer. CI on `main` and the `v0.4.0` release tag are pending the maintainer's confirmation.
 
